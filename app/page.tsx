@@ -51,11 +51,11 @@ const NUVIO_POINTS = [
 const LUMIO_POINTS = [
   {
     title: "Un addon, pas un catalogue",
-    body: "Lumio ne stocke rien : il branche votre débrideur (TorBox ou AllDebrid) sur Nuvio et charge la vidéo en une fraction de seconde. Vous gardez vos habitudes de lecture, avec des résultats triés pour la VF.",
+    body: "Lumio ne stocke rien : il branche votre débrideur (TorBox, AllDebrid ou Debrid-Link) sur Nuvio et charge la vidéo en une fraction de seconde. Vous gardez vos habitudes de lecture, avec des résultats triés pour la VF.",
   },
   {
     title: "Ce que votre profil Lumio décide",
-    body: "Les langues acceptées (la vôtre passe en tête des résultats), le style de visionnage (L'Essentiel, Zen, Cinéphile, Nomade ou Mode Expert) et la présentation des liens : Direct, Netflix, Compact ou Détaillé.",
+    body: "Les langues acceptées (votre préférée passe en tête des résultats), le style de visionnage (L'Essentiel, Zen, Cinéphile ou Nomade), les Réglages avancés et la présentation des liens : Direct, Netflix, Compact ou Détaillé.",
   },
   {
     title: "Pourquoi un lien à copier à l'étape 3",
@@ -245,8 +245,8 @@ export default function HomePage() {
           >
             VF + VOSTFR
           </Link>{" "}
-          montre où cocher les langues. Les autres addons français du pack
-          (Loostream, Frenchio et UwU-FR) ne demandent aucune manipulation :
+          montre où choisir vos langues. Les autres addons français du pack
+          (Loostream et UwU-FR) ne demandent aucune manipulation :
           l&apos;assistant écrit leur lien de manifest à partir de vos clés.
           StreamFusion, lui, se configure chez son hébergeur : le{" "}
           <Link

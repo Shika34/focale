@@ -24,7 +24,12 @@ import {
 } from "lucide-react";
 import { SITE } from "@/lib/site";
 import { NuvioApi, authErrorMessage, profileTargetIssue } from "@/lib/nuvio-api";
-import { buildLumioUrl, debridNames, debridUsableBy } from "@/lib/manifest-urls";
+import {
+  buildLumioUrl,
+  buildStreamFusionUrl,
+  debridNames,
+  debridUsableBy,
+} from "@/lib/manifest-urls";
 import { spotlightArtVersion, versionSpotlightArt } from "@/lib/spotlight-art";
 import {
   attachBingecatRows,
@@ -590,6 +595,11 @@ function DebridKeyTest({
 }
 
 export function NuvioConfiguratorModal({ isOpen, onClose }: NuvioConfiguratorModalProps) {
+  if (!isOpen) return null;
+  return <NuvioConfiguratorDialog onClose={onClose} />;
+}
+
+function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
   const [viewState, setViewState] = useState<ViewState>("form");
   const [step, setStep] = useState<WizardStep>(1);
 
@@ -607,11 +617,9 @@ export function NuvioConfiguratorModal({ isOpen, onClose }: NuvioConfiguratorMod
   const [lumioManifestUrl, setLumioManifestUrl] = useState("");
   const [streamFusionManifestUrl, setStreamFusionManifestUrl] = useState("");
   const [bingecatManifestUrl, setBingecatManifestUrl] = useState("");
-  /** Addons français configurés automatiquement, activés par défaut. */
+  /** Addons français configurés automatiquement. */
   const [includeLoostream, setIncludeLoostream] = useState(true);
-  const [includeFrenchio, setIncludeFrenchio] = useState(true);
   const [includeUwuFr, setIncludeUwuFr] = useState(false);
-  const [includeVfTrailer, setIncludeVfTrailer] = useState(true);
 
   const [errorMessage, setErrorMessage] = useState("");
   const [progressState, setProgressState] = useState<{
@@ -661,8 +669,15 @@ export function NuvioConfiguratorModal({ isOpen, onClose }: NuvioConfiguratorMod
     tmdb: boolean;
   } | null>(null);
   const [lumioUrlCopied, setLumioUrlCopied] = useState(false);
-  const [lumioManifestId, setLumioManifestId] = useState<string | null>(null);
-  const [lumioVerificationStatus, setLumioVerificationStatus] = useState<'idle' | 'verified' | 'error'>('idle');
+  const [lumioVerifiedUrl, setLumioVerifiedUrl] = useState<string | null>(null);
+  const [lumioVerificationStatus, setLumioVerificationStatus] = useState<
+    "idle" | "checking" | "verified" | "error"
+  >("idle");
+  const [lumioVerificationError, setLumioVerificationError] = useState("");
+  const lumioCheckSeqRef = useRef(0);
+  const emailInputRef = useRef<HTMLInputElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const successTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const totalSteps = 4;
 
   /**
@@ -676,10 +691,22 @@ export function NuvioConfiguratorModal({ isOpen, onClose }: NuvioConfiguratorMod
     premiumizeApiKey: premiumizeKey,
   };
 
+  // Focus initial à l'ouverture, restauration du focus à la fermeture et nettoyage du timer.
+  useEffect(() => {
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    (emailInputRef.current ?? closeButtonRef.current)?.focus();
+
+    return () => {
+      if (successTimeoutRef.current !== null) {
+        clearTimeout(successTimeoutRef.current);
+      }
+      previouslyFocused?.focus();
+    };
+  }, []);
+
   // Fermeture au clavier (Échap) et blocage du défilement de la page derrière.
   useEffect(() => {
-    if (!isOpen) return;
-
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
@@ -691,7 +718,7 @@ export function NuvioConfiguratorModal({ isOpen, onClose }: NuvioConfiguratorMod
       document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = previousOverflow;
     };
-  }, [isOpen, onClose]);
+  }, [onClose]);
 
   /** Crée la configuration AIO Metadata côté serveur, avec les clés de l'étape 2. */
   const createAioMetadataConfig = async (): Promise<string> => {
@@ -712,12 +739,48 @@ export function NuvioConfiguratorModal({ isOpen, onClose }: NuvioConfiguratorMod
     return data.manifestUrl as string;
   };
 
-  const registerLumioManifest = (customUrl: string): string => {
-    // ✅ Pas de fetch ! Retourne l'URL Lumio directement après validation
-    return buildLumioUrl(customUrl);
-  };
+  /** Vérifie le format puis l'accessibilité réelle du manifest Lumio. */
+  const verifyLumioManifest = async () => {
+    const resolvedUrl = buildLumioUrl(lumioManifestUrl);
+    if (!resolvedUrl) {
+      setLumioVerifiedUrl(null);
+      setLumioVerificationStatus("error");
+      setLumioVerificationError(
+        "Lien invalide : collez l'URL complète de votre manifest Lumio (elle commence par https:// et se termine par /manifest.json).",
+      );
+      return;
+    }
 
-  if (!isOpen) return null;
+    const seq = ++lumioCheckSeqRef.current;
+    setLumioVerificationStatus("checking");
+    setLumioVerifiedUrl(null);
+    setLumioVerificationError("");
+
+    try {
+      const { ready, failed } = await preflightManifests([
+        { name: "Lumio", url: resolvedUrl },
+      ]);
+      if (lumioCheckSeqRef.current !== seq) return;
+      if (ready.length > 0) {
+        setLumioVerifiedUrl(resolvedUrl);
+        setLumioVerificationStatus("verified");
+      } else {
+        const reason = failed[0]?.reason;
+        setLumioVerificationStatus("error");
+        setLumioVerificationError(
+          reason
+            ? `Impossible de valider ce lien Lumio (${reason}). Vérifiez que vous avez bien copié le lien /manifest.json de votre profil Lumio.`
+            : "Impossible de valider ce lien Lumio. Vérifiez que vous avez bien copié le lien /manifest.json de votre profil Lumio.",
+        );
+      }
+    } catch {
+      if (lumioCheckSeqRef.current !== seq) return;
+      setLumioVerificationStatus("error");
+      setLumioVerificationError(
+        "La vérification du lien Lumio a échoué. Vérifiez votre connexion, puis réessayez.",
+      );
+    }
+  };
 
   /**
    * Vérifie le compte Nuvio auprès de l'API officielle : connexion si le compte
@@ -906,9 +969,7 @@ export function NuvioConfiguratorModal({ isOpen, onClose }: NuvioConfiguratorMod
           bingecatManifestUrl,
           profileName: profileName.trim() || "FOCALE",
           loostream: includeLoostream,
-          frenchio: includeFrenchio,
           uwuFr: includeUwuFr,
-          vfTrailer: includeVfTrailer,
         },
       );
       // Un manifest muet n'est pas installé : dans le profil il ne produirait
@@ -1040,7 +1101,7 @@ export function NuvioConfiguratorModal({ isOpen, onClose }: NuvioConfiguratorMod
         details: "Votre profil Nuvio est configuré et prêt à l'emploi.",
       });
 
-      setTimeout(() => {
+      successTimeoutRef.current = setTimeout(() => {
         setViewState("success");
       }, 900);
     } catch (err: unknown) {
@@ -1059,21 +1120,20 @@ export function NuvioConfiguratorModal({ isOpen, onClose }: NuvioConfiguratorMod
 
   /**
    * Débrideurs retenus à l'étape 2 : « TorBox », « TorBox et AllDebrid », « ».
-   * Torrentio et Comet les lisent tous ; Frenchio accepte en plus Real-Debrid
-   * mais pas Premiumize, UwU-FR n'accepte que TorBox et AllDebrid.
+   * Torrentio et Comet les lisent tous ; UwU-FR n'accepte que TorBox et
+   * AllDebrid.
    */
   const selectedDebridNames = debridNames(debridKeySet);
   const hasTmdbKey = Boolean(tmdbKey.trim());
-  const canUseFrenchio = debridUsableBy(debridKeySet, "frenchio");
   const canUseUwuFr = debridUsableBy(debridKeySet, "uwu-fr");
+  const validLumioUrl = buildLumioUrl(lumioManifestUrl);
+  const validStreamFusionUrl = buildStreamFusionUrl(streamFusionManifestUrl);
 
   /** Addons français retenus, pour un récapitulatif et un écran de fin exacts. */
   const frenchAddons = [
     ...(includeLoostream && hasTmdbKey ? ["Loostream"] : []),
-    ...(includeVfTrailer && hasTmdbKey ? ["VF Trailer"] : []),
-    ...(includeFrenchio && canUseFrenchio && hasTmdbKey ? ["Frenchio"] : []),
     ...(includeUwuFr && canUseUwuFr && hasTmdbKey ? ["UwU-FR"] : []),
-    ...(streamFusionManifestUrl.trim() ? ["StreamFusion"] : []),
+    ...(validStreamFusionUrl ? ["StreamFusion"] : []),
     ...(bingecatManifestUrl.trim() ? ["Bingecat"] : []),
   ];
 
@@ -1082,7 +1142,7 @@ export function NuvioConfiguratorModal({ isOpen, onClose }: NuvioConfiguratorMod
     "la collection complète",
     "les addons de base",
     ...(aioMetadataUrl.trim() ? ["votre configuration AIO Metadata"] : []),
-    ...(lumioManifestUrl.trim() ? ["votre profil Lumio"] : []),
+    ...(validLumioUrl ? ["votre profil Lumio"] : []),
     ...(frenchAddons.length > 0
       ? [`les addons français (${formatFrenchList(frenchAddons)})`]
       : []),
@@ -1112,8 +1172,9 @@ export function NuvioConfiguratorModal({ isOpen, onClose }: NuvioConfiguratorMod
             </div>
           </div>
           <button
+            ref={closeButtonRef}
             onClick={onClose}
-            className="p-2 rounded-xl text-mist-400 hover:text-mist-100 hover:bg-surface-hover transition-colors"
+            className="p-2 rounded-xl text-mist-400 hover:text-mist-100 hover:bg-surface-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
             aria-label="Fermer le configurateur"
           >
             <X className="w-5 h-5" />
@@ -1197,6 +1258,7 @@ export function NuvioConfiguratorModal({ isOpen, onClose }: NuvioConfiguratorMod
                         <span>Email Nuvio</span>
                       </label>
                       <input
+                        ref={emailInputRef}
                         type="email"
                         required
                         name="nuvio-email"
@@ -1307,7 +1369,7 @@ export function NuvioConfiguratorModal({ isOpen, onClose }: NuvioConfiguratorMod
                   />
                   <GuideField
                     label="AllDebrid"
-                    description="Votre clé AllDebrid alimente Torrentio, Comet et Frenchio, comme celle de TorBox. Vous pouvez renseigner plusieurs débrideurs si vous avez plusieurs comptes."
+                    description="Votre clé AllDebrid alimente Torrentio, Comet et UwU-FR, comme celle de TorBox. Vous pouvez renseigner plusieurs débrideurs si vous avez plusieurs comptes."
                     value={alldebridKey}
                     placeholder="Collez votre clé API AllDebrid…"
                     guide={PROVIDER_GUIDES.alldebrid}
@@ -1326,7 +1388,7 @@ export function NuvioConfiguratorModal({ isOpen, onClose }: NuvioConfiguratorMod
                   </GuideField>
                   <GuideField
                     label="Real-Debrid"
-                    description="Votre clé Real-Debrid alimente Torrentio, Comet et Frenchio. Nuvio l'accepte aussi dans votre profil, sans l'afficher dans ses services connectés."
+                    description="Votre clé Real-Debrid alimente Torrentio et Comet. Nuvio l'accepte aussi dans votre profil, sans l'afficher dans ses services connectés."
                     value={realdebridKey}
                     placeholder="Collez votre jeton privé Real-Debrid…"
                     guide={PROVIDER_GUIDES.realdebrid}
@@ -1485,26 +1547,36 @@ export function NuvioConfiguratorModal({ isOpen, onClose }: NuvioConfiguratorMod
                     value={lumioManifestUrl}
                     placeholder="https://mylumio.tv/xxxxxx/manifest.json"
                     guide={PROVIDER_GUIDES.lumio}
-                    onChange={setLumioManifestUrl}
+                    onChange={(value) => {
+                      setLumioManifestUrl(value);
+                      lumioCheckSeqRef.current += 1;
+                      setLumioVerificationStatus("idle");
+                      setLumioVerifiedUrl(null);
+                      setLumioVerificationError("");
+                    }}
                   >
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => {
-                            const resolvedUrl = registerLumioManifest(lumioManifestUrl);
-                            setLumioManifestId(resolvedUrl || null);
-                            setLumioVerificationStatus(resolvedUrl ? "verified" : "error");
-                          }}
-                          className="px-3.5 py-2 rounded-xl text-[11px] font-bold text-sage-300 bg-sage-500/10 border border-sage-500/30 hover:bg-sage-500/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sage-400/70 transition-colors"
+                          onClick={verifyLumioManifest}
+                          disabled={lumioVerificationStatus === "checking"}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[11px] font-bold text-sage-300 bg-sage-500/10 border border-sage-500/30 hover:bg-sage-500/20 disabled:opacity-60 disabled:cursor-wait focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sage-400/70 transition-colors"
                         >
-                          Vérifier mon lien Lumio
+                          {lumioVerificationStatus === "checking" && (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          )}
+                          <span>
+                            {lumioVerificationStatus === "checking"
+                              ? "Vérification…"
+                              : "Vérifier mon lien Lumio"}
+                          </span>
                         </button>
-                        {lumioVerificationStatus === "verified" && lumioManifestId && (
+                        {lumioVerificationStatus === "verified" && lumioVerifiedUrl && (
                           <button
                             type="button"
                             onClick={() => {
-                              navigator.clipboard.writeText(lumioManifestId).then(() => {
+                              navigator.clipboard.writeText(lumioVerifiedUrl).then(() => {
                                 setLumioUrlCopied(true);
                                 setTimeout(() => setLumioUrlCopied(false), 2000);
                               });
@@ -1515,14 +1587,14 @@ export function NuvioConfiguratorModal({ isOpen, onClose }: NuvioConfiguratorMod
                           </button>
                         )}
                       </div>
-                      {lumioVerificationStatus === "verified" && lumioManifestId && (
-                        <p className="text-[11px] text-sage-300 break-all">
-                          Lien Lumio validé : {lumioManifestId}
+                      {lumioVerificationStatus === "verified" && lumioVerifiedUrl && (
+                        <p role="status" className="text-[11px] text-sage-300 break-all">
+                          Lien Lumio validé : {lumioVerifiedUrl}
                         </p>
                       )}
-                      {lumioVerificationStatus === "error" && (
-                        <p className="text-[11px] text-red-300">
-                          Lien invalide : collez l&apos;URL complète de votre profil Lumio (elle commence par https://).
+                      {lumioVerificationStatus === "error" && lumioVerificationError && (
+                        <p role="alert" className="text-[11px] text-red-300 leading-relaxed">
+                          {lumioVerificationError}
                         </p>
                       )}
                     </div>
@@ -1591,26 +1663,6 @@ export function NuvioConfiguratorModal({ isOpen, onClose }: NuvioConfiguratorMod
                         }
                       />
                       <AddonToggle
-                        name="VF Trailer"
-                        description="Bandes-annonces officielles en français (Allociné, YouTube, TMDB) sur la fiche des films et séries."
-                        checked={includeVfTrailer}
-                        onChange={setIncludeVfTrailer}
-                        blockedReason={
-                          hasTmdbKey ? undefined : "Clé TMDB requise : saisissez-la à l'étape 2."
-                        }
-                      />
-                      <AddonToggle
-                        name="Frenchio"
-                        description="Trackers francophones (YGG, C411, Tr4ker…) débridés par votre compte : les mêmes sources que Torrentio, orientées France."
-                        checked={includeFrenchio}
-                        onChange={setIncludeFrenchio}
-                        blockedReason={
-                          canUseFrenchio && hasTmdbKey
-                            ? undefined
-                            : "Clés TorBox, AllDebrid ou Real-Debrid, et clé TMDB, requises à l'étape 2."
-                        }
-                      />
-                      <AddonToggle
                         name="UwU-FR"
                         description="Animés en VF et VOSTFR, depuis les trackers francophones et Nyaa. À activer si vous regardez des animés."
                         checked={includeUwuFr}
@@ -1663,8 +1715,9 @@ export function NuvioConfiguratorModal({ isOpen, onClose }: NuvioConfiguratorMod
                       • <span className="text-mist-300">Profil créé</span> :{" "}
                       « {profileName.trim() || "FOCALE"} », réutilisé s&apos;il
                       existe déjà. Vos clés TMDB et MDBList y sont reprises de
-                      l&apos;étape 2, ainsi que votre clé TorBox si vous en avez
-                      une : Nuvio Desktop en a besoin.
+                      l&apos;étape 2, ainsi que votre clé de débrideur (TorBox,
+                      Real-Debrid ou Premiumize) si vous en avez une : Nuvio
+                      Desktop en a besoin.
                     </div>
                     <div>
                       • <span className="text-mist-300">Réglages</span> : tout en
@@ -1679,7 +1732,8 @@ export function NuvioConfiguratorModal({ isOpen, onClose }: NuvioConfiguratorMod
                       <span className="text-mist-300">
                         Collection complète
                       </span>{" "}
-                      : `${collectionCounts.collections} catégories et ${collectionCounts.folders} dossiers francophones`.
+                      : {collectionCounts.collections} catégories et{" "}
+                      {collectionCounts.folders} dossiers francophones.
                     </div>
                     <div>
                       • <span className="text-mist-300">AIO Metadata</span> :{" "}
@@ -1690,16 +1744,18 @@ export function NuvioConfiguratorModal({ isOpen, onClose }: NuvioConfiguratorMod
                     </div>
                     <div>
                       • <span className="text-mist-300">Lumio</span> :{" "}
-                      {lumioManifestUrl.trim()
+                      {validLumioUrl
                         ? "votre profil (lien fourni)"
-                        : "non installé (aucun lien fourni)"}
+                        : lumioManifestUrl.trim()
+                          ? "lien incomplet (doit se terminer par /manifest.json)"
+                          : "non installé (aucun lien fourni)"}
                       .
                     </div>
                     <div>
                       • <span className="text-mist-300">Addons français</span> :{" "}
                       {frenchAddons.length > 0
                         ? `${formatFrenchList(frenchAddons)} : configurés automatiquement${
-                            streamFusionManifestUrl.trim()
+                            validStreamFusionUrl
                               ? ", sauf StreamFusion (votre lien)"
                               : ""
                           }`
@@ -1854,6 +1910,16 @@ export function NuvioConfiguratorModal({ isOpen, onClose }: NuvioConfiguratorMod
                     }}
                   />
                 </div>
+              )}
+
+              {torboxKey.trim() && (
+                <p className="text-[11px] leading-relaxed text-mist-400 max-w-md mx-auto">
+                  Fichiers TorBox personnels : votre clé active l&apos;onglet{" "}
+                  <strong className="text-mist-200">Bibliothèque → Cloud</strong>{" "}
+                  dans Nuvio, où vos torrents ajoutés manuellement se lancent
+                  directement même lorsqu&apos;aucun addon ne les retrouve sur la
+                  fiche d&apos;un épisode.
+                </p>
               )}
 
               <p className="text-[11px] leading-relaxed text-mist-500 max-w-md mx-auto">

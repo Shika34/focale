@@ -93,20 +93,6 @@ export const FOCALE_ADDONS: readonly FocaleAddon[] = [
     needs: { debrid: false, tmdb: true },
   },
   {
-    id: "vf-trailer",
-    name: "VF Trailer",
-    host: "vf-trailer-off.vercel.app",
-    description: "Bandes-annonces officielles en français, depuis vos fiches.",
-    needs: { debrid: false, tmdb: true },
-  },
-  {
-    id: "frenchio",
-    name: "Frenchio",
-    host: "frenchio.elfhosted.com",
-    description: "Trackers francophones, avec votre débrideur.",
-    needs: { debrid: true, tmdb: true },
-  },
-  {
     id: "uwu-fr",
     name: "UwU-FR",
     host: "uwu.creepso.com",
@@ -240,7 +226,7 @@ const STORED_DEBRID_LABELS: Record<string, string> = {
 /**
  * Clé de débrideur déjà enregistrée dans le profil, avec son fournisseur.
  * AllDebrid n'y figure jamais : Nuvio ne le connaît pas, sa clé ne vit que
- * dans les manifests Torrentio, Comet et Frenchio.
+ * dans les manifests Torrentio, Comet et UwU-FR.
  */
 export function storedDebridKey(
   credentials: Readonly<Record<string, string>>,

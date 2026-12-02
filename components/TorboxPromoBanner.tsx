@@ -34,8 +34,10 @@ export function TorboxPromoBanner() {
           <h3 className="display mt-3 text-2xl text-mist-100">TorBox</h3>
           <p className="mt-2 text-sm leading-relaxed text-mist-300">
             Lecture instantanée en 4K HDR, sans attente ni torrent local. Votre
-            clé API TorBox débrite les flux trouvés par Torrentio et Comet, et
-            alimente aussi votre profil Lumio.
+            clé API TorBox débride les flux trouvés par Torrentio, Comet et
+            UwU-FR, alimente votre profil Lumio et active dans Nuvio
+            « Bibliothèque », onglet « Cloud », pour lire directement vos
+            fichiers TorBox personnels.
           </p>
         </div>
 

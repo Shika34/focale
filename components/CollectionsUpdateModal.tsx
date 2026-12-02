@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { getStats } from "@/lib/nuvio-data";
 import { NuvioApi, type NuvioAddonInstall } from "@/lib/nuvio-api";
-import { debridUsableBy } from "@/lib/manifest-urls";
+import { buildProvidedManifestUrl, debridUsableBy } from "@/lib/manifest-urls";
 import {
   attachBingecatRows,
   bingecatRows,
@@ -48,6 +48,8 @@ import {
   storedDebridKey,
   storedTmdbKey,
 } from "@/lib/focale-addons";
+import type { AddonsSnapshot } from "@/lib/addons-backup";
+import { AddonsUndoPanel } from "@/components/AddonsUndoPanel";
 
 interface CollectionsUpdateModalProps {
   isOpen: boolean;
@@ -80,6 +82,11 @@ interface UpdateTarget {
  * redemandées, et une seule clé de chaque type sert à tous les addons cochés.
  */
 export function CollectionsUpdateModal({ isOpen, onClose }: CollectionsUpdateModalProps) {
+  if (!isOpen) return null;
+  return <CollectionsUpdateDialog onClose={onClose} />;
+}
+
+function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
   const stats = getStats();
 
   const [viewState, setViewState] = useState<UpdateView>("form");
@@ -98,7 +105,7 @@ export function CollectionsUpdateModal({ isOpen, onClose }: CollectionsUpdateMod
   const [installedAddons, setInstalledAddons] = useState<FocaleAddon[]>([]);
   const [missingAddons, setMissingAddons] = useState<FocaleAddon[]>([]);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
-  /** Liens de manifest saisis pour Lumio et StreamFusion. */
+  /** Liens de manifest saisis pour Lumio, StreamFusion et Bingecat. */
   const [manifestUrls, setManifestUrls] = useState<Record<string, string>>({});
   /** Clé TMDB lue dans le profil : le formulaire ne la redemande pas. */
   const [storedTmdb, setStoredTmdb] = useState("");
@@ -114,6 +121,15 @@ export function CollectionsUpdateModal({ isOpen, onClose }: CollectionsUpdateMod
   const [installedNames, setInstalledNames] = useState<string[]>([]);
   /** Addons cochés dont le manifest n'a pas répondu : installés nulle part. */
   const [skippedNames, setSkippedNames] = useState<string[]>([]);
+  /**
+   * Addons d'avant la mise à jour, avec la session qui permet de les remettre
+   * en place si de nouveaux addons ont été écrits dans le profil.
+   */
+  const [undoState, setUndoState] = useState<{
+    token: string;
+    profileIndex: number;
+    snapshot: AddonsSnapshot;
+  } | null>(null);
   /** Identifiant de la configuration AIO Metadata installée, s'il y en a une. */
   const [aioUuid, setAioUuid] = useState<string | null>(null);
   const [aioPassword, setAioPassword] = useState("");
@@ -121,11 +137,26 @@ export function CollectionsUpdateModal({ isOpen, onClose }: CollectionsUpdateMod
   const [aioNotice, setAioNotice] = useState<{ ok: boolean; text: string } | null>(null);
   /** Garde synchrone : un double clic ne doit pas lancer deux envois. */
   const sendingRef = useRef(false);
+  const emailInputRef = useRef<HTMLInputElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const successTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Focus initial à l'ouverture, restauration du focus à la fermeture et nettoyage du timer.
+  useEffect(() => {
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    (emailInputRef.current ?? closeButtonRef.current)?.focus();
+
+    return () => {
+      if (successTimeoutRef.current !== null) {
+        clearTimeout(successTimeoutRef.current);
+      }
+      previouslyFocused?.focus();
+    };
+  }, []);
 
   // Fermeture au clavier (Échap) et blocage du défilement de la page derrière.
   useEffect(() => {
-    if (!isOpen) return;
-
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
@@ -137,9 +168,7 @@ export function CollectionsUpdateModal({ isOpen, onClose }: CollectionsUpdateMod
       document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = previousOverflow;
     };
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
+  }, [onClose]);
 
   const selectedIds = missingAddons
     .filter((addon) => selected[addon.id])
@@ -147,15 +176,16 @@ export function CollectionsUpdateModal({ isOpen, onClose }: CollectionsUpdateMod
   const needs = neededKeys(selectedIds);
   /** Addons cochés dont le lien de manifest reste à saisir. */
   const manifestFields = addonsNeedingManifestUrl(selectedIds);
+  const effectiveDebridProvider = storedDebrid?.provider ?? debridProvider;
   const effectiveDebridKey = storedDebrid?.key ?? debridKey.trim();
   const effectiveTmdbKey = storedTmdb || tmdbKey.trim();
 
   /** Clés au format attendu par les générateurs de manifest. */
   const keysForBuild = {
-    torboxApiKey: debridProvider === "torbox" ? effectiveDebridKey : "",
-    alldebridApiKey: debridProvider === "alldebrid" ? effectiveDebridKey : "",
-    realdebridApiKey: debridProvider === "realdebrid" ? effectiveDebridKey : "",
-    premiumizeApiKey: debridProvider === "premiumize" ? effectiveDebridKey : "",
+    torboxApiKey: effectiveDebridProvider === "torbox" ? effectiveDebridKey : "",
+    alldebridApiKey: effectiveDebridProvider === "alldebrid" ? effectiveDebridKey : "",
+    realdebridApiKey: effectiveDebridProvider === "realdebrid" ? effectiveDebridKey : "",
+    premiumizeApiKey: effectiveDebridProvider === "premiumize" ? effectiveDebridKey : "",
     tmdbApiKey: effectiveTmdbKey,
   };
 
@@ -234,7 +264,14 @@ export function CollectionsUpdateModal({ isOpen, onClose }: CollectionsUpdateMod
       setSelected(Object.fromEntries(missing.map((addon) => [addon.id, false])));
       setManifestUrls({});
       setStoredTmdb(storedTmdbKey(credentials));
-      setStoredDebrid(storedDebridKey(credentials));
+      const debridFromProfile = storedDebridKey(credentials);
+      setStoredDebrid(debridFromProfile);
+      if (
+        debridFromProfile &&
+        DEBRID_PROVIDERS.some((provider) => provider.id === debridFromProfile.provider)
+      ) {
+        setDebridProvider(debridFromProfile.provider as DebridProviderId);
+      }
 
       setProgressState({
         step: "Profil lu",
@@ -334,34 +371,34 @@ export function CollectionsUpdateModal({ isOpen, onClose }: CollectionsUpdateMod
 
     if (needs.debrid && !effectiveDebridKey) {
       setErrorMessage(
-        "Renseignez la clé API de votre débrideur : elle sert à générer les addons cochés (Torrentio, Comet, Frenchio, UwU-FR).",
+        "Renseignez la clé API de votre débrideur : elle sert à générer les addons cochés (Torrentio, Comet, UwU-FR).",
       );
       return;
     }
     if (needs.tmdb && !effectiveTmdbKey) {
       setErrorMessage(
-        "Renseignez votre clé TMDB : Loostream, VF Trailer, Frenchio et UwU-FR en ont besoin pour leurs catalogues français.",
+        "Renseignez votre clé TMDB : Loostream et UwU-FR en ont besoin pour leurs catalogues français.",
       );
       return;
     }
-    const addonWithoutUrl = manifestFields.find(
-      (addon) => !/^https?:\/\//i.test(manifestUrls[addon.id]?.trim() ?? ""),
-    );
+    const addonWithoutUrl = manifestFields.find((addon) => {
+      const raw = manifestUrls[addon.id]?.trim() ?? "";
+      if (addon.id === "bingecat") return !/^https?:\/\//i.test(raw);
+      return !buildProvidedManifestUrl(raw);
+    });
     if (addonWithoutUrl) {
       setErrorMessage(
-        `Collez le lien de manifest ${addonWithoutUrl.name} : il commence par https:// et se trouve dans votre compte ${addonWithoutUrl.name}.`,
-      );
-      return;
-    }
-    if (selectedIds.includes("frenchio") && !debridUsableBy(keysForBuild, "frenchio")) {
-      setErrorMessage(
-        "Frenchio n'accepte ni Premiumize ni Real-Debrid : choisissez TorBox ou AllDebrid.",
+        addonWithoutUrl.id === "bingecat"
+          ? `Collez le lien de manifest ${addonWithoutUrl.name} : il commence par https:// et se trouve dans votre compte ${addonWithoutUrl.name}.`
+          : `Collez le lien de manifest ${addonWithoutUrl.name} : il commence par https:// et se termine par /manifest.json.`,
       );
       return;
     }
     if (selectedIds.includes("uwu-fr") && !debridUsableBy(keysForBuild, "uwu-fr")) {
       setErrorMessage(
-        "UwU-FR n'accepte que TorBox ou AllDebrid : changez de débrideur ou décochez cet addon.",
+        storedDebrid
+          ? `UwU-FR n'accepte que TorBox ou AllDebrid (ce profil utilise ${storedDebrid.label}) : décochez cet addon pour continuer.`
+          : "UwU-FR n'accepte que TorBox ou AllDebrid : changez de débrideur ou décochez cet addon.",
       );
       return;
     }
@@ -372,6 +409,7 @@ export function CollectionsUpdateModal({ isOpen, onClose }: CollectionsUpdateMod
     setErrorMessage("");
     setViewState("updating");
     setSkippedNames([]);
+    setUndoState(null);
 
     try {
       setProgressState({
@@ -428,9 +466,7 @@ export function CollectionsUpdateModal({ isOpen, onClose }: CollectionsUpdateMod
         const addons = NuvioApi.buildAddonsList(keysForBuild, {
           profileName: target.profileName,
           loostream: selectedIds.includes("loostream"),
-          frenchio: selectedIds.includes("frenchio"),
           uwuFr: selectedIds.includes("uwu-fr"),
-          vfTrailer: selectedIds.includes("vf-trailer"),
           lumioManifestUrl: manifestUrls.lumio,
           streamFusionManifestUrl: manifestUrls.streamfusion,
           bingecatManifestUrl: manifestUrls.bingecat,
@@ -444,7 +480,22 @@ export function CollectionsUpdateModal({ isOpen, onClose }: CollectionsUpdateMod
         // ni source ni rangée, et l'accueil garderait une entrée morte.
         const preflight = await preflightManifests(addons);
         if (preflight.ready.length > 0) {
-          await NuvioApi.installAddons(target.token, target.profileIndex, preflight.ready);
+          const { previous } = await NuvioApi.installAddons(
+            target.token,
+            target.profileIndex,
+            preflight.ready,
+          );
+          if (previous.length > 0) {
+            setUndoState({
+              token: target.token,
+              profileIndex: target.profileIndex,
+              snapshot: {
+                profileName: target.profileName,
+                takenAt: new Date().toISOString(),
+                addons: previous,
+              },
+            });
+          }
         }
         installedNow = preflight.ready.map((addon: NuvioAddonInstall) => addon.name);
         setSkippedNames(preflight.failed.map((addon) => `${addon.name} (${addon.reason})`));
@@ -457,7 +508,7 @@ export function CollectionsUpdateModal({ isOpen, onClose }: CollectionsUpdateMod
         details: "Collections et addons sont à jour.",
       });
 
-      setTimeout(() => setViewState("success"), 700);
+      successTimeoutRef.current = setTimeout(() => setViewState("success"), 700);
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : "La mise à jour a échoué. Réessayez dans un instant.",
@@ -492,8 +543,9 @@ export function CollectionsUpdateModal({ isOpen, onClose }: CollectionsUpdateMod
             </div>
           </div>
           <button
+            ref={closeButtonRef}
             onClick={onClose}
-            className="p-2 rounded-xl text-mist-400 hover:text-mist-100 hover:bg-surface-hover transition-colors"
+            className="p-2 rounded-xl text-mist-400 hover:text-mist-100 hover:bg-surface-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
             aria-label="Fermer la mise à jour des collections et addons"
           >
             <X className="w-5 h-5" />
@@ -525,6 +577,7 @@ export function CollectionsUpdateModal({ isOpen, onClose }: CollectionsUpdateMod
                     <span>Email Nuvio</span>
                   </label>
                   <input
+                    ref={emailInputRef}
                     type="email"
                     required
                     name="focale-nuvio-email"
@@ -794,8 +847,8 @@ export function CollectionsUpdateModal({ isOpen, onClose }: CollectionsUpdateMod
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                       <span>
                         Clé {storedDebrid.label} déjà enregistrée dans ce profil :
-                        elle est réutilisée pour tous les addons cochés, rien à
-                        ressaisir.
+                        elle est réutilisée pour les addons compatibles cochés,
+                        rien à ressaisir.
                       </span>
                     </p>
                   ) : (
@@ -829,9 +882,9 @@ export function CollectionsUpdateModal({ isOpen, onClose }: CollectionsUpdateMod
                           className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm focus:border-gold-500 focus:outline-hidden"
                         />
                         <p className="text-[11px] leading-relaxed text-mist-400">
-                          Une seule clé suffit, quel que soit le nombre d&apos;addons
-                          cochés : la même valeur alimente Torrentio, Comet,
-                          Frenchio et UwU-FR.
+                          {debridProvider === "torbox" || debridProvider === "alldebrid"
+                            ? "Une seule clé suffit : la même valeur alimente Torrentio, Comet et UwU-FR."
+                            : "Une seule clé suffit : la même valeur alimente Torrentio et Comet (UwU-FR n'accepte que TorBox ou AllDebrid)."}
                         </p>
                       </div>
                     </>
@@ -863,8 +916,8 @@ export function CollectionsUpdateModal({ isOpen, onClose }: CollectionsUpdateMod
                         className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm focus:border-gold-500 focus:outline-hidden"
                       />
                       <p className="text-[11px] leading-relaxed text-mist-400">
-                        Elle sert à Loostream, VF Trailer, Frenchio et UwU-FR : une
-                        seule fois pour les quatre.
+                        Elle sert à Loostream et UwU-FR : une seule fois pour les
+                        deux.
                       </p>
                     </>
                   )}
@@ -987,6 +1040,21 @@ export function CollectionsUpdateModal({ isOpen, onClose }: CollectionsUpdateMod
                   </li>
                 </ul>
               </div>
+
+              {undoState && (
+                <div className="max-w-md mx-auto w-full">
+                  <AddonsUndoPanel
+                    snapshot={undoState.snapshot}
+                    onRestore={async () => {
+                      await NuvioApi.restoreAddons(
+                        undoState.token,
+                        undoState.profileIndex,
+                        undoState.snapshot.addons,
+                      );
+                    }}
+                  />
+                </div>
+              )}
 
               <button
                 type="button"

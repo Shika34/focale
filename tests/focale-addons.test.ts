@@ -53,6 +53,18 @@ describe("isAddonInstalled", () => {
   });
 });
 
+describe("FOCALE_ADDONS", () => {
+  it("ne propose plus Frenchio ni VF Trailer, retirés de leurs hébergeurs", () => {
+    const ids = FOCALE_ADDONS.map((addon) => addon.id);
+    const hosts = FOCALE_ADDONS.map((addon) => addon.host);
+
+    expect(ids).not.toContain("frenchio");
+    expect(ids).not.toContain("vf-trailer");
+    expect(hosts).not.toContain("frenchio.elfhosted.com");
+    expect(hosts).not.toContain("vf-trailer-off.vercel.app");
+  });
+});
+
 describe("splitFocaleAddons", () => {
   it("sépare les addons du pack déjà en place de ceux qui manquent", () => {
     const { installed, missing } = splitFocaleAddons(installedPack);
@@ -61,7 +73,7 @@ describe("splitFocaleAddons", () => {
       ["cinemeta", "comet", "lumio", "opensubtitles", "subsense", "torrentio"].sort(),
     );
     expect(missing.map((addon) => addon.id).sort()).toEqual(
-      ["bingecat", "frenchio", "loostream", "streamfusion", "uwu-fr", "vf-trailer"].sort(),
+      ["bingecat", "loostream", "streamfusion", "uwu-fr"].sort(),
     );
   });
 
@@ -88,7 +100,7 @@ describe("neededKeys", () => {
   });
 
   it("rassemble les besoins de plusieurs addons cochés en une seule clé de chaque type", () => {
-    expect(neededKeys(["torrentio", "loostream", "vf-trailer", "frenchio"])).toEqual({
+    expect(neededKeys(["torrentio", "loostream", "uwu-fr"])).toEqual({
       debrid: true,
       tmdb: true,
     });

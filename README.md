@@ -1,6 +1,6 @@
 # Focale
 
-Focale prépare un profil [Nuvio](https://nuvio.tv) entièrement en français. Le site tient deux rôles : un guide qui explique chaque étape, et un configurateur qui s'occupe du reste. À la sortie, le profil contient 18 collections francophones, 756 dossiers à parcourir, et les addons qui rendent la VF et la VOSTFR utilisables.
+Focale prépare un profil [Nuvio](https://nuvio.tv) entièrement en français. Le site tient deux rôles : un guide qui explique chaque étape, et un configurateur qui s'occupe du reste. À la sortie, le profil contient 18 collections francophones, 783 dossiers à parcourir, et les addons qui rendent la VF et la VOSTFR utilisables.
 
 Tout se passe dans le navigateur, sans ligne de commande et sans compte à créer ailleurs que chez Nuvio.
 
@@ -24,7 +24,7 @@ Il crée un profil Nuvio nommé « Focale », ou réutilise celui qui porte déj
 - une configuration AIO Metadata construite avec vos clés TMDB, TheTVDB et MDBList ;
 - un manifeste Lumio personnel, généré pour votre débrideur ;
 - Torrentio et Comet, avec vos débrideurs (TorBox, AllDebrid, Real-Debrid, Premiumize) selon les clés saisies ;
-- les addons francophones Loostream, Frenchio et UwU-FR, plus VF Trailer ;
+- les addons francophones Loostream et UwU-FR ;
 - les réglages de lecture en français : sous-titres forcés et piste audio française.
 
 Lumio et StreamFusion se configurent sur leur propre site. L'assistant vous demande alors un lien à coller, et les tutoriels expliquent où le trouver.
@@ -38,7 +38,7 @@ Lumio et StreamFusion se configurent sur leur propre site. L'assistant vous dema
 
 ## Les pages du site
 
-L'accueil présente l'assistant, ce qu'il installe, et ce que Nuvio comme Lumio changent au visionnage. La page collections parcourt les 18 collections dossier par dossier, avec le nombre de sources de chacune. La page tutoriel réunit douze guides : compte Nuvio, débrideurs TorBox, AllDebrid, Real-Debrid et Premiumize, clés TMDB, TheTVDB et MDBList, profil Lumio, VF et VOSTFR, StreamFusion, suivi Trakt.
+L'accueil présente l'assistant, ce qu'il installe, et ce que Nuvio comme Lumio changent au visionnage. La page collections parcourt les 18 collections dossier par dossier, avec le nombre de sources de chacune. La page tutoriel réunit treize guides : compte Nuvio, débrideurs TorBox, AllDebrid, Real-Debrid et Premiumize, clés TMDB, TheTVDB et MDBList, profil Lumio, VF et VOSTFR, StreamFusion, suivi Trakt et recommandations Bingecat.
 
 ## Vos clés
 
@@ -58,7 +58,7 @@ Les services tiers changent parfois le schéma de leur page de configuration. Si
 
 ## Crédits
 
-La disposition du catalogue s'inspire de Kaptain Collection. Les collections francophones et les addons cités appartiennent à leurs auteurs : la communauté StremioFR, ElfHosted, et les projets Torrentio, Comet, AIO Metadata, Lumio et VF Trailer.
+La disposition du catalogue s'inspire de Kaptain Collection. Les collections francophones et les addons cités appartiennent à leurs auteurs : la communauté StremioFR, ElfHosted, et les projets Torrentio, Comet, AIO Metadata et Lumio.
 
 ## Licence
 

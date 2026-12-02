@@ -15,7 +15,7 @@ export const SITE = {
   url: "https://focale-nuvio.vercel.app",
   tagline: "Le pack français pour Nuvio",
   description:
-    `Focale prépare votre profil Nuvio en français : ${collectionCounts.collections} collections (${collectionCounts.folders} dossiers), configuration AIO Metadata créée automatiquement, Lumio, Torrentio, Comet et les addons français Loostream, Frenchio et UwU-FR, avec votre débrideur TorBox ou AllDebrid.`,
+    `Focale prépare votre profil Nuvio en français : ${collectionCounts.collections} collections (${collectionCounts.folders} dossiers), configuration AIO Metadata créée automatiquement, Lumio, Torrentio, Comet et les addons français Loostream et UwU-FR, avec votre débrideur TorBox, AllDebrid, Real-Debrid ou Premiumize.`,
   keywords: [
     "Nuvio",
     "Stremio",
@@ -25,11 +25,12 @@ export const SITE = {
     "Lumio",
     "TorBox",
     "AllDebrid",
+    "Real-Debrid",
+    "Premiumize",
     "Torrentio",
     "Comet",
     "StreamFusion",
     "Loostream",
-    "Frenchio",
     "UwU-FR",
   ],
 } as const;

@@ -3,7 +3,7 @@
  *
  * La page TMDB met en avant le « jeton d'accès en lecture » (v4) : une chaîne
  * JWT dont le champ `aud` porte la clé courte v3 (32 caractères hexadécimaux).
- * Les addons (Loostream, Frenchio, UwU-FR, VF Trailer) et l'API Nuvio
+ * Les addons (Loostream, UwU-FR) et l'API Nuvio
  * attendent la clé v3 : un jeton v4 collé tel quel les laissait sans
  * catalogues, sans message d'erreur.
  *

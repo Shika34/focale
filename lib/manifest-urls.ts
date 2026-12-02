@@ -6,9 +6,8 @@
  * - Torrentio : les clés de débrideur passent en paramètres de requête ;
  * - Comet : la configuration JSON est encodée en base64 dans le chemin
  *   (format produit par la page /configure de Comet, btoa(JSON.stringify(settings))) ;
- * - Loostream, Frenchio, UwU-FR et VF Trailer : même principe, la configuration
- *   complète est encodée dans le chemin (base64 pour les trois premiers,
- *   base64url pour VF Trailer, formats relevés sur leur page /configure) ;
+ * - Loostream et UwU-FR : même principe, la configuration complète est encodée
+ *   en base64 dans le chemin (formats relevés sur leur page /configure) ;
  * - StreamFusion : configuration stockée côté serveur (compte + mot de passe),
  *   l'URL de manifest est fournie par l'utilisateur, comme Lumio.
  *
@@ -21,17 +20,15 @@
  * ElfHosted | RD+PM »), les clés vides étant simplement omises.
  *
  * Chaque addon n'accepte qu'une partie de ces débrideurs : Torrentio et Comet
- * prennent les quatre, Frenchio prend TorBox, AllDebrid et Real-Debrid mais pas
- * Premiumize, UwU-FR ne prend que TorBox et AllDebrid (pages /configure
- * relevées). `debridEntriesFor` restreint donc les clés avant de construire
- * chaque manifest — un débrideur non reconnu par un addon l'aurait laissé sans
- * débrideur, ou pire, avec une entrée invalide.
+ * prennent les quatre, UwU-FR ne prend que TorBox et AllDebrid (pages
+ * /configure relevées). `debridEntriesFor` restreint donc les clés avant de
+ * construire chaque manifest : un débrideur non reconnu par un addon l'aurait
+ * laissé sans débrideur, ou pire, avec une entrée invalide.
  */
 
 const TORRENTIO_BASE = "https://torrentio.strem.fun";
 const COMET_BASE = "https://comet.elfhosted.com";
 const LOOSTREAM_BASE = "https://loostream.nipva.com";
-const FRENCHIO_BASE = "https://frenchio.elfhosted.com";
 const UWU_FR_BASE = "https://uwu.creepso.com";
 /** Hôte inscrit dans la configuration UwU-FR (l'addon le réutilise pour ses liens). */
 const UWU_FR_HOST = "uwu.creepso.com";
@@ -44,8 +41,6 @@ const UWU_FR_HOST = "uwu.creepso.com";
  */
 const SUBSENSE_BASE = "https://subsense.nepiraw.com";
 const SUBSENSE_PROFILE_PREFIX = "focale01";
-/** Bandes-annonces VF (Allociné, YouTube, TMDB) : configuration base64url dans le chemin. */
-const VF_TRAILER_BASE = "https://vf-trailer-off.vercel.app";
 
 
 /** Clés de débrideur saisies à l'étape 2 de l'assistant. */
@@ -89,15 +84,19 @@ export function debridEntriesFor(
   });
 }
 
-/** Débrideurs retenus par Frenchio : TorBox, AllDebrid et Real-Debrid. */
-const FRENCHIO_DEBRIDER_IDS = ["torbox", "alldebrid", "realdebrid"] as const;
 /** Débrideurs retenus par UwU-FR : TorBox et AllDebrid seulement. */
 const UWU_FR_DEBRIDER_IDS = ["torbox", "alldebrid"] as const;
 
-/** Nombre de clés de débrideur qu'un addon donné exploite réellement. */
-export function debridUsableBy(keys: DebridKeys, addon: "frenchio" | "uwu-fr"): boolean {
-  const allowed = addon === "frenchio" ? FRENCHIO_DEBRIDER_IDS : UWU_FR_DEBRIDER_IDS;
-  return debridEntriesFor(keys, allowed).length > 0;
+const ADDON_DEBRIDER_IDS = {
+  "uwu-fr": UWU_FR_DEBRIDER_IDS,
+} as const;
+
+/** Vrai quand au moins une clé de débrideur renseignée est lue par cet addon. */
+export function debridUsableBy(
+  keys: DebridKeys,
+  addon: keyof typeof ADDON_DEBRIDER_IDS,
+): boolean {
+  return debridEntriesFor(keys, ADDON_DEBRIDER_IDS[addon]).length > 0;
 }
 
 /** Noms français des débrideurs retenus : « TorBox », « TorBox et AllDebrid », « ». */
@@ -115,10 +114,20 @@ function base64ManifestUrl(
   return `${baseUrl}/${btoa(JSON.stringify(config))}/manifest.json`;
 }
 
-/** Manifest fourni par l'utilisateur (Lumio, StreamFusion) : URL validée telle quelle. */
+/**
+ * Manifest fourni par l'utilisateur (Lumio, StreamFusion, Bingecat) :
+ * n'accepte qu'une URL http(s) dont le chemin se termine par `/manifest.json`.
+ */
 export function buildProvidedManifestUrl(customUrl?: string): string {
   const trimmed = customUrl?.trim();
-  return trimmed && /^https?:\/\//i.test(trimmed) ? trimmed : "";
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+    return parsed.pathname.toLowerCase().endsWith("/manifest.json") ? trimmed : "";
+  } catch {
+    return "";
+  }
 }
 
 /** Manifest Lumio : URL du profil Lumio fournie par l'utilisateur. */
@@ -140,15 +149,6 @@ function base64Utf8Config(config: Record<string, unknown>): string {
 }
 
 /**
- * Même encodage en base64url, pour un segment d'URL : le résultat ne contient
- * ni « + », ni « / », ni « = » de remplissage (format de la page /configure de
- * VF Trailer).
- */
-function base64UrlUtf8Config(config: Record<string, unknown>): string {
-  return base64Utf8Config(config).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-/**
  * Manifest Loostream : configuration complète dans le chemin.
  * Reprend les valeurs par défaut de la page /configure (mode Direct, 1080p,
  * langues MULTI/VF/VOSTFR/VO, réponse dès 5 flux, tri par langue). Le pseudo
@@ -165,36 +165,6 @@ export function buildLoostreamUrl(tmdbApiKey: string | undefined, pseudo: string
     minStreams: 5,
     sortBy: "language",
     pseudo: pseudo.trim() || "Focale",
-  })}/manifest.json`;
-}
-
-/**
- * Manifest Frenchio : configuration complète dans le chemin.
- * YGG est actif sans compte ; les clés de débrideur renseignées se substituent
- * aux trackers privés (aucun n'est demandé par l'assistant).
- */
-export function buildFrenchioUrl(keys: DebridKeys, tmdbApiKey: string | undefined): string {
-  const tmdbKey = tmdbApiKey?.trim();
-  const debrid = debridEntriesFor(keys, FRENCHIO_DEBRIDER_IDS);
-  if (!tmdbKey || debrid.length === 0) return "";
-  const keyOf = (id: DebridEntry["id"]) => debrid.find((entry) => entry.id === id)?.apiKey ?? "";
-  return `${FRENCHIO_BASE}/${base64Utf8Config({
-    tmdb_key: tmdbKey,
-    alldebrid_key: keyOf("alldebrid"),
-    torbox_key: keyOf("torbox"),
-    debridlink_key: "",
-    realdebrid_key: keyOf("realdebrid"),
-    trackers: [],
-    abn_username: "",
-    abn_password: "",
-    c411_apikey: "",
-    torr9_passkey: "",
-    tr4ker_apikey: "",
-    max_size: 0,
-    sort_by: "tracker_priority",
-    providers_order: ["ygg", ...debrid.map((entry) => entry.id)],
-    mediaflow: null,
-    qbittorrent: null,
   })}/manifest.json`;
 }
 
@@ -274,20 +244,6 @@ export function buildUwuFrUrl(keys: DebridKeys, tmdbApiKey: string | undefined):
 }
 
 /**
- * Manifest VF Trailer : bandes-annonces officielles en français (Allociné,
- * YouTube, TMDB), proposées dans la fiche du film et de la série. La
- * configuration reprend les champs de sa page /configure, encodés en base64url.
- */
-export function buildVfTrailerUrl(tmdbApiKey: string | undefined, pseudo: string): string {
-  const tmdbKey = tmdbApiKey?.trim();
-  if (!tmdbKey) return "";
-  return `${VF_TRAILER_BASE}/${base64UrlUtf8Config({
-    pseudo: pseudo.trim().slice(0, 40) || "Focale",
-    tmdbKey,
-  })}/manifest.json`;
-}
-
-/**
  * Manifest SubSense : sous-titres français d'abord, anglais en secours, dix par
  * langue. L'instance officielle OpenSubtitles v3 renvoie toutes les langues
  * sans plafond ; celle-ci garde une liste courte et lisible.
@@ -310,13 +266,15 @@ export function buildTorrentioUrl(keys: DebridKeys): string {
 
 /**
  * Manifest Comet avec les débrideurs renseignés.
- * Le schéma reproduit exactement celui du formulaire /configure de Comet.
+ * Le schéma reproduit exactement celui du formulaire /configure de Comet, avec
+ * uniquement des flux en cache (`cachedOnly`) et la remontée des torrents du
+ * compte débrideur (`scrapeDebridAccountTorrents`, dont les uploads TorBox).
  */
 export function buildCometUrl(keys: DebridKeys): string {
   return base64ManifestUrl(COMET_BASE, {
     maxResultsPerResolution: 0,
     maxSize: 0,
-    cachedOnly: false,
+    cachedOnly: true,
     sortCachedUncachedTogether: false,
     removeTrash: true,
     resultFormat: ["all"],
@@ -326,7 +284,7 @@ export function buildCometUrl(keys: DebridKeys): string {
     })),
     enableTorrent: false,
     deduplicateStreams: false,
-    scrapeDebridAccountTorrents: false,
+    scrapeDebridAccountTorrents: true,
     debridStreamProxyPassword: "",
     languages: { required: [], allowed: [], exclude: [], preferred: ["fr"] },
     resolutions: {},

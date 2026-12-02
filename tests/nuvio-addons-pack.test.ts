@@ -32,26 +32,36 @@ describe("NuvioApi.buildAddonsList", () => {
     ]);
   });
 
-  it("ajoute Loostream et VF Trailer quand la clé TMDB est fournie", () => {
+  it("ajoute Loostream quand la clé TMDB est fournie", () => {
     const addons = names({ ...NO_KEYS, tmdbApiKey: "TMDB-KEY" });
 
     expect(addons).toContain("Loostream");
-    expect(addons).toContain("VF Trailer");
   });
 
   it("n'ajoute aucun addon à clé TMDB sans cette clé", () => {
     const addons = names(NO_KEYS);
 
     expect(addons).not.toContain("Loostream");
-    expect(addons).not.toContain("VF Trailer");
-    expect(addons).not.toContain("Frenchio");
     expect(addons).not.toContain("UwU-FR");
   });
 
-  it("n'ajoute Frenchio qu'avec un débrideur et la clé TMDB", () => {
-    expect(names({ ...NO_KEYS, tmdbApiKey: "K", torboxApiKey: "T" })).toContain("Frenchio");
-    expect(names({ ...NO_KEYS, tmdbApiKey: "K" })).not.toContain("Frenchio");
-    expect(names({ ...NO_KEYS, torboxApiKey: "T" })).not.toContain("Frenchio");
+  it("n'inclut jamais Frenchio ni VF Trailer, même avec toutes les clés", () => {
+    const addons = names(
+      {
+        ...NO_KEYS,
+        tmdbApiKey: "K",
+        torboxApiKey: "TB",
+        alldebridApiKey: "AD",
+        realdebridApiKey: "RD",
+        premiumizeApiKey: "PM",
+      },
+      { loostream: true, uwuFr: true },
+    );
+
+    expect(addons).not.toContain("Frenchio");
+    expect(addons).not.toContain("VF Trailer");
+    expect(addons).toContain("Loostream");
+    expect(addons).toContain("UwU-FR");
   });
 
   it("alimente Torrentio et Comet avec Real-Debrid et Premiumize", () => {
@@ -65,33 +75,39 @@ describe("NuvioApi.buildAddonsList", () => {
     const torrentio = addons.find((addon) => addon.name === "Torrentio");
     expect(torrentio?.url).toContain("realdebrid=RD");
     expect(torrentio?.url).toContain("premiumize=PM");
-    // Frenchio sait lire Real-Debrid, mais pas Premiumize.
-    expect(addons.map((addon) => addon.name)).toContain("Frenchio");
   });
 
-  it("n'installe pas Frenchio quand seule la clé Premiumize est fournie", () => {
-    expect(names({ ...NO_KEYS, tmdbApiKey: "K", premiumizeApiKey: "PM" })).not.toContain("Frenchio");
-  });
-
-  it("retire UwU-FR et VF Trailer quand ils sont décochés", () => {
+  it("retire Loostream quand il est décoché et n'ajoute UwU-FR que s'il est coché", () => {
     const keys = { ...NO_KEYS, tmdbApiKey: "K", torboxApiKey: "T" };
-    const addons = names(keys, { uwuFr: true, vfTrailer: false });
 
-    expect(addons).toContain("UwU-FR");
-    expect(addons).not.toContain("VF Trailer");
+    expect(names(keys, { loostream: false, uwuFr: true })).toContain("UwU-FR");
+    expect(names(keys, { loostream: false, uwuFr: true })).not.toContain("Loostream");
+    expect(names(keys, { uwuFr: false })).not.toContain("UwU-FR");
   });
 
-  it("reprend le nom du profil comme pseudo des addons qui en demandent un", () => {
-    const [vfTrailer] = NuvioApi.buildAddonsList(
+  it("ignore les liens Lumio ou StreamFusion qui ne pointent pas vers un manifest.json", () => {
+    const addons = names(NO_KEYS, {
+      lumioManifestUrl: "https://mylumio.tv/configure",
+      streamFusionManifestUrl: "https://streamfusion.stremio-epsilon.ca/configure",
+    });
+
+    expect(addons).not.toContain("Lumio");
+    expect(addons).not.toContain("StreamFusion");
+  });
+
+  it("reprend le nom du profil comme pseudo pour Loostream", () => {
+    const [loostream] = NuvioApi.buildAddonsList(
       { ...NO_KEYS, tmdbApiKey: "K" },
       { profileName: "FOCALE" },
-    ).filter((addon) => addon.name === "VF Trailer");
+    ).filter((addon) => addon.name === "Loostream");
 
-    const encoded = vfTrailer.url.split("/").at(-2) ?? "";
-    const config = JSON.parse(
-      Buffer.from(encoded.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8"),
-    ) as { pseudo: string; tmdbKey: string };
+    const encoded = loostream.url.split("/").at(-2) ?? "";
+    const config = JSON.parse(Buffer.from(encoded, "base64").toString("utf8")) as {
+      pseudo: string;
+      tmdbKey: string;
+    };
 
-    expect(config).toEqual({ pseudo: "FOCALE", tmdbKey: "K" });
+    expect(config.pseudo).toBe("FOCALE");
+    expect(config.tmdbKey).toBe("K");
   });
 });

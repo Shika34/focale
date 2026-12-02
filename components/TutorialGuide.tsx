@@ -128,49 +128,54 @@ const VOSTFR_TUTORIAL: ProviderGuide = {
     {
       title: "Ouvrir votre profil Lumio",
       detail:
-        "Sur mylumio.tv, choisissez le profil que vous utilisez dans Nuvio (écran « Qui regarde ? ») : la configuration du profil s'ouvre. Elle est enregistrée dans votre compte Lumio, vous la retrouvez telle quelle à chaque visite.",
+        "Sur mylumio.tv/configure, choisissez le profil que vous utilisez dans Nuvio sur l'écran « Qui regarde ? ». Vos réglages sont enregistrés dans votre compte Lumio et vous les retrouvez tels quels à chaque visite.",
     },
     {
-      title: "Déplier le Mode Expert",
+      title: "Ouvrir Réglages avancés → Son et langues",
       detail:
-        "Dans « Votre style de visionnage », dépliez « Mode Expert » : c'est le seul endroit où se règlent les langues, les filtres de qualité et le tri. Important : choisir une formule (L'Essentiel, Zen, Cinéphile, Nomade) repart d'un profil vierge et remet les langues sur Français et Multi ; réglez donc votre formule avant de toucher aux langues.",
+        "Depuis la barre latérale ou l'onglet « Lecture », ouvrez les « Réglages avancés » (Général, Image, Son et langues, Filtres, Classement, Profil), puis cliquez sur « Son et langues ». Changer de style de visionnage (L'Essentiel, Zen, Cinéphile, Nomade) conserve vos langues.",
     },
     {
       title: "Ajouter le VOSTFR à côté du Français",
       detail:
-        "Sous « Langues », ouvrez le sélecteur « Séries et films » et cochez « VOSTFR » (💬) en plus de « Français » (🇫🇷). Les cinq choix sont Français, Multi (plusieurs langues dans le même fichier), VFQ, VOSTFR et Anglais ; une langue cochée se décoche en la recliquant, et il en reste toujours au moins une.",
+        "Sous « Langues des films et séries », cliquez sur « + VOSTFR » pour l'ajouter à côté de « Français ». Les cinq choix sont Français, Multi (plusieurs pistes dans le même fichier), VFQ, VOSTFR et Anglais ; cliquer sur une langue déjà active la retire, et il en reste toujours au moins une.",
     },
     {
-      title: "Désigner la langue préférée",
+      title: "Fixer l'ordre de priorité",
       detail:
-        "L'étoile à droite de chaque langue désigne la préférée : c'est elle que le sélecteur affiche en grand (« Français + 1 langue ») et qui passe en tête des résultats. Cliquez sur l'étoile de la langue que vous voulez voir arriver d'abord (le VOSTFR, si c'est votre habitude), l'autre langue reste acceptée, simplement plus bas dans la liste.",
+        "Les langues retenues apparaissent sous forme de pastilles numérotées (1, 2, 3…). Glissez-déposez (ou utilisez les flèches au clavier) pour placer votre langue préférée en position 1 (le VOSTFR, si c'est votre habitude) : les autres langues gardées restent acceptées, simplement classées après.",
     },
     {
       title: "Régler les animés séparément",
       detail:
-        "« Animés » a sa propre liste : Français (version doublée), VOSTFR, VO japonaise, Multi et Anglais. Le réglage des séries et films ne s'y applique pas. Sur les animés, la VO japonaise est présente partout et la VF reste rare : l'étoile y est donc le plus souvent posée sur le VOSTFR.",
+        "Juste en dessous, « Langues des animés » a sa propre liste : VOSTFR, Français, VO japonaise et Multi. Le réglage des films et séries ne s'y applique pas : sur les animés, le VOSTFR est placé en tête par défaut.",
     },
     {
-      title: "Choisir le tri des résultats (facultatif)",
+      title: "Ajuster le classement et les options utiles (facultatif)",
       detail:
-        "Toujours dans le Mode Expert, « Trier par » propose Qualité (la meilleure version d'abord), Langue (les sources dans vos langues cochées d'abord, la qualité restant triée à l'intérieur de chaque groupe) et Léger (les fichiers les plus légers d'abord).",
+        "Dans les autres rubriques des « Réglages avancés », trois réglages méritent un coup d'œil :",
+      bullets: [
+        "Classement → « Ce qui passe en premier » : choisissez « Votre langue » pour faire remonter votre langue préférée avant le reste, ou gardez « Meilleure qualité » (les options « Le plus léger d'abord » et « Le plus lourd d'abord » sont aussi disponibles).",
+        "Général : activez « Ce que vous avez déjà », sinon Lumio ignore les fichiers déjà présents sur votre TorBox ou votre AllDebrid.",
+        "Filtres : décochez « Masquer ce qui n'est pas encore sorti » si vous regardez des avant-premières.",
+      ],
     },
     {
-      title: "Enregistrer les modifications",
+      title: "Enregistrement automatique",
       detail:
-        "Cliquez sur « Enregistrer les modifications » en bas de la page. Votre lien de manifest ne change pas : il est lié au profil, pas à ses réglages ; rien à réinstaller dans Nuvio, et l'adresse déjà installée reste la bonne.",
+        "Chaque changement est enregistré automatiquement par Lumio. Votre lien de manifest ne change pas : il est lié au profil, pas à ses réglages ; rien à réinstaller dans Nuvio, l'adresse déjà installée reste la bonne.",
     },
     {
       title: "Ce que ce réglage ne fait pas",
       detail: "Trois choses à garder en tête :",
       bullets: [
-        "Il ne crée aucun sous-titre : le VOSTFR désigne les fichiers en version originale accompagnés de sous-titres français. Cocher les deux langues laisse les deux familles de fichiers remonter, l'étoile décidant seulement laquelle arrive en tête.",
-        "Il ne remplace pas l'addon OpenSubtitles v3 du pack, qui ajoute une piste de sous-titres externe à n'importe quel fichier, quelles que soient les langues cochées ici.",
-        "« Français » couvre les fichiers VF, VFF, VFI et TRUEFRENCH ; « Multi » ceux qui contiennent plusieurs langues dans le même fichier ; la VFQ (version québécoise) reste un choix à part.",
+        "Il ne crée aucun sous-titre : le VOSTFR désigne les fichiers en version originale accompagnés de sous-titres français. Garder les deux langues laisse les deux familles de fichiers remonter, l'ordre des pastilles décidant seulement laquelle arrive en tête.",
+        "Il ne remplace pas les addons de sous-titres du pack (OpenSubtitles v3 et SubSense), qui ajoutent des sous-titres externes à n'importe quel fichier, quelles que soient les langues choisies ici.",
+        "« Français » couvre les fichiers VF, VFF, VFI et TRUEFRENCH ; « Multi » ceux qui contiennent plusieurs pistes dans le même fichier ; la VFQ (version québécoise) reste un choix à part.",
       ],
     },
   ],
-  signupUrl: "https://mylumio.tv",
+  signupUrl: "https://mylumio.tv/configure",
   signupLabel: "Ouvrir Lumio",
   keyUrl: "https://mylumio.tv/configure",
   keyLabel: "Ouvrir la configuration Lumio",
@@ -218,7 +223,7 @@ export function TutorialGuide() {
           trois clés de métadonnées, le profil Lumio, le réglage VF + VOSTFR,
           puis StreamFusion si vous voulez cet addon en plus. L&apos;assistant
           pose chaque question au bon moment et applique ces réglages à votre
-          place : les autres addons français (Loostream, Frenchio, UwU-FR) ne
+          place : les autres addons français (Loostream et UwU-FR) ne
           demandent, eux, aucune manipulation. Les deux derniers sont
           facultatifs : Trakt ne concerne que le suivi de ce que vous regardez,
           et Bingecat fournit les recommandations du dossier « Pour vous ».
@@ -323,11 +328,11 @@ export function TutorialGuide() {
           Vous avez tout ? Laissez l&apos;assistant faire le reste.
         </h2>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-mist-400">
-          Compte Nuvio, clé de débrideur (TorBox ou AllDebrid), clés de
-          métadonnées, lien Lumio : l&apos;assistant installe les collections
-          francophones, crée votre configuration AIO Metadata, ajoute Torrentio
-          et Comet avec votre débrideur, et configure pour vous les addons
-          français Loostream, Frenchio et UwU-FR.
+          Compte Nuvio, clé de débrideur (TorBox, AllDebrid, Real-Debrid ou
+          Premiumize), clés de métadonnées, lien Lumio : l&apos;assistant
+          installe les collections francophones, crée votre configuration AIO
+          Metadata, ajoute Torrentio et Comet avec votre débrideur, et configure
+          pour vous les addons français Loostream et UwU-FR.
         </p>
         <button
           onClick={() => setConfigModalOpen(true)}

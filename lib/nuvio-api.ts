@@ -8,7 +8,7 @@
  * - les clés de métadonnées passent par la route serveur `/api/aiometadata`
  *   pour créer la configuration AIO Metadata (voir app/api/aiometadata/route.ts) ;
  * - les clés de débrideur (TorBox, AllDebrid, Real-Debrid et/ou Premiumize)
- *   sont intégrées aux URLs de manifest Torrentio, Comet, Frenchio et UwU-FR,
+ *   sont intégrées aux URLs de manifest Torrentio, Comet et UwU-FR,
  *   car c'est le format imposé par ces addons.
  */
 
@@ -19,9 +19,7 @@ import {
   buildCometUrl,
   buildSubSenseUrl,
   buildLoostreamUrl,
-  buildFrenchioUrl,
   buildUwuFrUrl,
-  buildVfTrailerUrl,
   debridEntries,
   debridNames,
 } from "./manifest-urls";
@@ -496,7 +494,7 @@ export const NuvioApi = {
    * l'application.
    *
    * AllDebrid n'a pas d'entrée ici : Nuvio ne le connaît pas. Sa clé ne sert
-   * donc que dans les manifests Torrentio, Comet et Frenchio générés à
+   * donc que dans les manifests Torrentio, Comet et UwU-FR générés à
    * l'étape 3. Premiumize et Real-Debrid ont une entrée : Nuvio accepte une clé
    * API pour les trois débrideurs qu'il connaît (`torbox`, `premiumize`,
    * `realdebrid`), même si Real-Debrid n'est pas affiché dans ses services
@@ -834,9 +832,9 @@ export const NuvioApi = {
   /**
    * Génère la liste des addons du pack France.
    *
-   * Torrentio, Comet, Loostream, Frenchio, UwU-FR et VF Trailer sont générés à
-   * partir des clés saisies (débrideur et TMDB), dont les formats d'URL sont
-   * stables. AIO Metadata, Lumio et StreamFusion ont une configuration stockée
+   * Torrentio, Comet, Loostream et UwU-FR sont générés à partir des clés
+   * saisies (débrideur et TMDB), dont les formats d'URL sont stables.
+   * AIO Metadata, Lumio et StreamFusion ont une configuration stockée
    * côté service : leur URL de manifest est fournie par l'utilisateur.
    */
   buildAddonsList(
@@ -847,12 +845,10 @@ export const NuvioApi = {
       streamFusionManifestUrl?: string;
       /** Manifest Bingecat de l'utilisateur, source des rangées « Pour vous ». */
       bingecatManifestUrl?: string;
-      /** Nom du profil Nuvio, repris comme pseudo par Loostream et VF Trailer. */
+      /** Nom du profil Nuvio, repris comme pseudo par Loostream. */
       profileName?: string;
       loostream?: boolean;
-      frenchio?: boolean;
       uwuFr?: boolean;
-      vfTrailer?: boolean;
     } = {},
   ): NuvioAddonInstall[] {
     const debridKeys = {
@@ -873,12 +869,8 @@ export const NuvioApi = {
     const tmdbKey = normalizeTmdbKey(keys.tmdbApiKey);
     const loostreamUrl =
       manifests.loostream === false ? "" : buildLoostreamUrl(tmdbKey, profileName);
-    const frenchioUrl =
-      manifests.frenchio === false ? "" : buildFrenchioUrl(debridKeys, tmdbKey);
     const uwuFrUrl =
       manifests.uwuFr === true ? buildUwuFrUrl(debridKeys, tmdbKey) : "";
-    const vfTrailerUrl =
-      manifests.vfTrailer === false ? "" : buildVfTrailerUrl(tmdbKey, profileName);
 
     const addons: NuvioAddonInstall[] = [
       { name: "Cinemeta", url: "https://v3-cinemeta.strem.io/manifest.json", note: "Métadonnées officielles" },
@@ -928,27 +920,11 @@ export const NuvioApi = {
       },
     );
 
-    if (frenchioUrl) {
-      addons.push({
-        name: "Frenchio",
-        url: frenchioUrl,
-        note: `Trackers francophones avec débrideur ${debrid}`,
-      });
-    }
-
     if (loostreamUrl) {
       addons.push({
         name: "Loostream",
         url: loostreamUrl,
         note: "Sources francophones directes (VF/VOSTFR), sans débrideur",
-      });
-    }
-
-    if (vfTrailerUrl) {
-      addons.push({
-        name: "VF Trailer",
-        url: vfTrailerUrl,
-        note: "Bandes-annonces officielles en français (Allociné, YouTube)",
       });
     }
 

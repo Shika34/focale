@@ -141,12 +141,16 @@ export const PROVIDER_GUIDES: Record<
         title: "Créer la clé API",
         detail: "Générez ou copiez votre clé API, puis collez-la dans le champ ci-dessous. Gardez-la privée : elle donne accès à votre quota.",
       },
+      {
+        title: "Lire vos fichiers personnels dans Nuvio",
+        detail: "Une fois votre clé TorBox déposée par l'assistant, Nuvio active votre Bibliothèque cloud : ouvrez « Bibliothèque », puis l'onglet « Cloud ». Tous vos fichiers TorBox (y compris ceux que vous avez ajoutés vous-même) s'y lisent directement, même quand aucun addon ne les trouve sur la fiche d'un épisode ou d'un film.",
+      },
     ],
     signupUrl: TORBOX_REFERRAL_LINK,
     signupLabel: "Créer mon compte TorBox (jours offerts)",
     keyUrl: "https://torbox.app/settings",
     keyLabel: "Ouvrir mes réglages TorBox",
-    note: "Nuvio l'intègre nativement (Services connectés), et le parrainage offre jusqu'à 84 jours. Votre clé TorBox débrite vos flux : elle génère automatiquement vos manifests Torrentio et Comet, et alimente aussi votre profil Lumio.",
+    note: "Nuvio intègre TorBox nativement (Services connectés) et le parrainage offre jusqu'à 84 jours. Votre clé TorBox débride vos flux (Torrentio, Comet, UwU-FR et votre profil Lumio) et active dans Nuvio « Bibliothèque », onglet « Cloud », pour lire directement vos fichiers TorBox personnels.",
   },
   alldebrid: {
     question: "Avez-vous déjà un compte AllDebrid ?",
@@ -172,7 +176,7 @@ export const PROVIDER_GUIDES: Record<
     signupLabel: "Créer mon compte AllDebrid",
     keyUrl: "https://alldebrid.fr/apikeys/",
     keyLabel: "Ouvrir mes clés API",
-    note: "AllDebrid n'est pas affiché dans les services connectés de Nuvio : les clients n'y montrent que TorBox et Premiumize. Ici, c'est Torrentio, Comet et Frenchio qui débrident, avec votre clé : l'assistant les configure pour vous, et le résultat est le même à l'écran.",
+    note: "AllDebrid n'est pas affiché dans les services connectés de Nuvio : les clients n'y montrent que TorBox et Premiumize. Ici, ce sont Torrentio, Comet et UwU-FR qui débrident avec votre clé : l'assistant les configure pour vous, et le résultat est le même à l'écran.",
   },
   realdebrid: {
     question: "Avez-vous déjà un compte Real-Debrid ?",
@@ -187,7 +191,7 @@ export const PROVIDER_GUIDES: Record<
       },
       {
         title: "Rejoindre une offre",
-        detail: "Real-Debrid ne débrite rien avec un compte gratuit : choisissez une formule (points ou abonnement) dans l'onglet « Premium ».",
+        detail: "Real-Debrid ne débride rien avec un compte gratuit : choisissez une formule (points ou abonnement) dans l'onglet « Premium ».",
       },
       {
         title: "Ouvrir la page du jeton API",
@@ -202,7 +206,7 @@ export const PROVIDER_GUIDES: Record<
     signupLabel: "Créer mon compte Real-Debrid",
     keyUrl: "https://real-debrid.com/apitoken",
     keyLabel: "Ouvrir mes jetons API",
-    note: "Real-Debrid n'apparaît pas dans les services connectés de Nuvio, qui n'y montre que TorBox et Premiumize. Sa clé est tout de même déposée dans votre profil Nuvio, et elle alimente Torrentio, Comet et Frenchio. La clé ne peut pas être testée depuis le navigateur, contrairement à celles d'AllDebrid et de Premiumize : l'API de Real-Debrid n'autorise pas les appels du navigateur. L'assistant l'utilise donc telle quelle à l'installation.",
+    note: "Real-Debrid n'apparaît pas dans les services connectés de Nuvio, qui n'y montre que TorBox et Premiumize. Sa clé est tout de même déposée dans votre profil Nuvio, et elle alimente Torrentio et Comet. La clé ne peut pas être testée depuis le navigateur, contrairement à celles d'AllDebrid et de Premiumize : l'API de Real-Debrid n'autorise pas les appels du navigateur. L'assistant l'utilise donc telle quelle à l'installation.",
   },
   premiumize: {
     question: "Avez-vous déjà un compte Premiumize ?",
@@ -221,7 +225,7 @@ export const PROVIDER_GUIDES: Record<
       },
       {
         title: "Rejoindre une offre",
-        detail: "Sans abonnement actif, Premiumize ne débrite pas vos flux : activez une formule dans la section « Premium ».",
+        detail: "Sans abonnement actif, Premiumize ne débride pas vos flux : activez une formule dans la section « Premium ».",
       },
       {
         title: "Copier la clé API",
@@ -232,90 +236,93 @@ export const PROVIDER_GUIDES: Record<
     signupLabel: "Créer mon compte Premiumize",
     keyUrl: "https://www.premiumize.me/account",
     keyLabel: "Ouvrir mon compte Premiumize",
-    note: "Nuvio intègre Premiumize nativement (Services connectés) : sa clé est déposée dans votre profil et alimente aussi Torrentio et Comet. Frenchio et UwU-FR ne savent pas débriter avec Premiumize : ils seront installés sans débrideur si c'est votre seule clé.",
+    note: "Nuvio intègre Premiumize nativement (Services connectés) : sa clé est déposée dans votre profil et alimente aussi Torrentio et Comet. UwU-FR ne sait pas débrider avec Premiumize : il sera installé sans débrideur si c'est votre seule clé.",
   },
   lumio: {
     question: "Avez-vous déjà un compte Lumio et son URL de manifest ?",
     steps: [
       {
-        title: "Créer un profil",
-        detail: "Sur l'écran « À qui le tour ? », saisissez le nom de votre profil (ou sélectionnez-en un parmi les suggestions), puis cliquez sur Continuer.",
+        title: "Créer un profil (Nom)",
+        detail: "Ouvrez mylumio.tv/configure : sur l'écran « Qui regarde ? », créez un nouveau profil. L'assistant Lumio suit 5 étapes : Nom, Comptes, Lecture, Accueil et Installer. À l'étape « Nom », saisissez un nom (ou choisissez une suggestion) et réglez si besoin la « Limite d'âge ».",
       },
       {
-        title: "Sélectionner votre débrideur",
-        detail: "Dans la section « Connectez votre débrideur », cliquez sur le logo AllDebrid ou TorBox : Lumio gère les deux, et vous pourrez ajouter l'autre plus tard.",
-      },
-      {
-        title: "Associer votre compte",
-        detail: "Choisissez votre méthode de connexion :",
+        title: "Relier votre débrideur (Comptes)",
+        detail: "À l'étape « Comptes », reliez votre abonnement AllDebrid, TorBox ou Debrid-Link :",
         bullets: [
-          "« Se connecter à TorBox » / « Se connecter à AllDebrid » : valide directement la connexion depuis votre navigateur.",
-          "« Saisir la clé » : collez la clé API récupérée sur votre compte (torbox.app/settings pour TorBox, alldebrid.fr/apikeys pour AllDebrid) puis cliquez sur Vérifier.",
+          "Par code PIN : cliquez sur « Ouvrir la page TorBox » ou « Ouvrir la page AllDebrid », vérifiez le code puis validez.",
+          "Par clé API : cliquez sur « Saisir la clé API à la place », collez votre clé (torbox.app/settings pour TorBox, alldebrid.fr/apikeys pour AllDebrid) puis cliquez sur « Vérifier la clé ».",
         ],
       },
       {
-        title: "Définir votre style de visionnage",
-        detail: "Dans la section « Votre style de visionnage », sélectionnez la formule qui vous convient :",
+        title: "Choisir votre style de lecture (Lecture)",
+        detail: "À l'étape « Lecture », choisissez le style qui correspond à vos habitudes (vous pourrez ensuite ajuster l'affichage Direct, Netflix, Compact ou Détaillé depuis l'onglet « Lecture ») :",
         bullets: [
-          "L'Essentiel : une liste épurée des 10 meilleures versions.",
-          "Zen : lancement automatique de la meilleure option (expérience type Netflix).",
-          "Cinéphile : qualité maximale sans compromis (4K REMUX, BluRay, HDR).",
-          "Nomade : fichiers légers pour une connexion limitée.",
-          "Mode Expert : réglage fin de la taille et des formats de fichiers.",
+          "L'Essentiel (Recommandé) : les 5 meilleures versions de chaque qualité.",
+          "Zen : choisissez la résolution, Lumio lance la meilleure version.",
+          "Cinéphile : la meilleure image et le meilleur son en tête (4K, HDR, REMUX, Atmos).",
+          "Nomade : des fichiers légers (4 Go au plus) qui démarrent vite partout.",
         ],
       },
       {
-        title: "Ajuster l'affichage (facultatif)",
-        detail: "Dans le panneau de droite « Affichage », choisissez la présentation des liens : Direct, Netflix, Compact ou Détaillé.",
+        title: "Choisir votre accueil (Accueil)",
+        detail: "À l'étape « Accueil », sélectionnez des rangées proposées par Lumio, ou cliquez sur « Pas de catalogue pour l'instant » si vous préférez garder uniquement les collections Focale.",
       },
       {
-        title: "Copier le lien du manifest",
-        detail: "Une fois la configuration terminée, cliquez sur le bouton d'icône de copie (en bas à droite, à côté de « Enregistrer les modifications »), puis collez le lien obtenu dans le champ ci-dessous.",
+        title: "Vérifier les Réglages avancés (conseillé)",
+        detail: "Une fois le profil créé, ouvrez les « Réglages avancés » (Général, Image, Son et langues, Filtres, Classement, Profil) : chaque changement est enregistré automatiquement. Deux réglages sont particulièrement utiles :",
+        bullets: [
+          "Général : activez « Ce que vous avez déjà », sinon Lumio ignore les fichiers déjà présents sur votre TorBox ou votre AllDebrid.",
+          "Filtres : décochez « Masquer ce qui n'est pas encore sorti » si vous regardez des avant-premières.",
+        ],
+      },
+      {
+        title: "Copier le lien du manifest (Installer)",
+        detail: "À l'étape « Installer » puis sur la page « Installation » (ou depuis la « Vue d'ensemble »), cliquez sur « Copier le lien », puis collez cette adresse dans le champ ci-dessous.",
       },
     ],
-    signupUrl: "https://mylumio.tv",
+    signupUrl: "https://mylumio.tv/configure",
     signupLabel: "Ouvrir Lumio",
-    keyUrl: "https://mylumio.tv",
+    keyUrl: "https://mylumio.tv/configure",
     keyLabel: "Configurer mon profil Lumio",
-    note: "Votre lien de manifest est personnel : c'est lui qui active votre débrideur et vos préférences de langues dans Nuvio.",
+    note: "Votre lien de manifest est personnel : c'est lui qui active votre débrideur et vos préférences de langues dans Nuvio. Dans Lumio, changer de style de lecture conserve vos langues et vos comptes.",
   },
   streamfusion: {
     question: "Avez-vous déjà un lien de manifest StreamFusion ?",
     steps: [
       {
         title: "Ouvrir la configuration StreamFusion",
-        detail: "Rendez-vous sur streamfusion.stremio-epsilon.ca/configure : la configuration se fait en sept petites étapes, toutes en français.",
+        detail: "Rendez-vous sur streamfusion.stremio-epsilon.ca/configure : la configuration se fait en sept étapes, toutes en français (Débridage, Indexeurs, Services & Contenu, Filtres & Scoring, Résultats & Cache, Identité et Installation).",
       },
       {
         title: "Choisir votre service de débridage",
-        detail: "À l'étape « Service de Débridage », activez TorBox, AllDebrid ou l'un des autres services proposés, puis collez la clé API correspondante et validez avec « Vérifier ». C'est ce service qui transforme les torrents trouvés en lecture instantanée.",
+        detail: "À l'étape « Débridage » (Service de Débridage), activez TorBox, AllDebrid ou l'un des autres services proposés, puis renseignez votre clé API ou lancez l'authentification. Attention : StreamFusion cesse le support de Real-Debrid et le déconseille (cache francophone très restreint), préférez TorBox ou AllDebrid.",
       },
       {
-        title: "Choisir vos sources (facultatif)",
-        detail: "À l'étape « Sources », les trackers publics et le cache StreamFusion sont déjà actifs. Les indexeurs privés (C411, YggReborn, Tr4ker, Generation Free, ABN, G3MINI, TheOldSchool, Nostradamus) demandent une clé ou une passkey propre à chacun : laissez-les désactivés si vous n'en avez pas.",
+        title: "Choisir vos indexeurs (facultatif)",
+        detail: "À l'étape « Indexeurs », le cache StreamFusion est déjà actif. Les indexeurs privés (C411, YggReborn, V3X, Generation Free, ABN, TheOldSchool, Nostradamus) demandent une clé API ou une passkey propre à chacun : laissez-les désactivés si vous n'en avez pas.",
       },
       {
         title: "Régler les langues et les filtres",
-        detail: "Aux étapes « Services & contenu » et « Filtres & scoring », cochez « Français » (et « MULTi » si vous le souhaitez) pour faire remonter les versions françaises en premier, puis ajustez les limites de taille et le nombre de résultats par résolution.",
+        detail: "Aux étapes « Services & Contenu » et « Filtres & Scoring », cochez « Français » (et « MULTi » si vous le souhaitez) pour faire remonter les versions françaises en premier, puis ajustez les exclusions, les limites de filtrage et le tri.",
+      },
+      {
+        title: "Activer la lecture instantanée uniquement (indispensable)",
+        detail: "À l'étape « Résultats & Cache », dans la carte « Cache », cochez « Lecture instantanée uniquement » (« N'affichez que les résultats disponibles sur le débrideur »). Sans cette case, StreamFusion propose des torrents absents du cache de votre débrideur et Nuvio charge sans fin.",
       },
       {
         title: "Créer votre compte StreamFusion",
-        detail: "À l'étape « Configuration », choisissez un pseudo et un mot de passe : votre configuration est enregistrée sur leur serveur, et c'est ce couple qui permet de la retrouver ou de la modifier plus tard. Notez l'identifiant (UUID) et le mot de passe affichés à la création.",
+        detail: "À l'étape « Identité », choisissez un pseudo et un mot de passe : votre configuration est enregistrée sur leur serveur, et c'est ce couple qui permet de la retrouver ou de la modifier plus tard. Notez l'identifiant (UUID) et le mot de passe affichés à la création.",
       },
       {
         title: "Générer puis copier le lien de manifest",
-        detail: "Cliquez sur « Générer le manifest » : le lien apparaît dans l'encadré vert, avec un bouton « Copier ». Il ressemble à https://streamfusion.stremio-epsilon.ca/xxxxxx/manifest.json.",
-      },
-      {
-        title: "Coller le lien dans l'assistant",
-        detail: "Revenez ici et collez ce lien dans le champ StreamFusion : l'assistant l'ajoute à votre profil Nuvio en même temps que les autres addons.",
+        detail: "À l'étape « Installation », cliquez sur « Générer le manifest » : le lien apparaît sous « Lien manifest » avec un bouton « Copier » (de la forme https://streamfusion.stremio-epsilon.ca/xxxxxx/manifest.json). Revenez ici et collez-le dans le champ StreamFusion.",
       },
     ],
     signupUrl: "https://streamfusion.stremio-epsilon.ca/configure",
     signupLabel: "Ouvrir la configuration StreamFusion",
     keyUrl: "https://streamfusion.stremio-epsilon.ca/configure",
     keyLabel: "Ouvrir la configuration StreamFusion",
-    note: "Facultatif : StreamFusion couvre les mêmes familles de sources que Torrentio, Comet, Frenchio et Loostream, déjà installés par l'assistant. Contrairement à eux, sa configuration vit chez StreamFusion (compte + mot de passe) : l'assistant ne peut pas la créer à votre place, il recopie le lien que vous lui donnez. Sans ce lien, StreamFusion n'est pas installé ; les autres addons, si.",
+    note: "Facultatif : StreamFusion couvre les mêmes familles de sources que Torrentio, Comet, Loostream et UwU-FR, déjà installés par l'assistant. Contrairement à eux, sa configuration vit chez StreamFusion (compte + mot de passe) : l'assistant ne peut pas la créer à votre place, il recopie le lien que vous lui donnez. Sans ce lien, StreamFusion n'est pas installé ; les autres addons, si.",
   },
 
 };

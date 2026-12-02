@@ -54,14 +54,20 @@ export function CollectionBrowser({ collections }: CollectionBrowserProps) {
     return filteredData.reduce((acc, col) => acc + col.matchingFolders.length, 0);
   }, [filteredData]);
 
-  // Fermeture du détail dossier au clavier, comme n'importe quelle boîte de dialogue.
+  // Fermeture du détail dossier au clavier et blocage du défilement de la page,
+  // comme dans les autres boîtes de dialogue.
   useEffect(() => {
     if (!activeFolderDetail) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setActiveFolderDetail(null);
     };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
   }, [activeFolderDetail]);
 
   return (
@@ -231,7 +237,14 @@ export function CollectionBrowser({ collections }: CollectionBrowserProps) {
 
       {/* Folder Detail Modal */}
       {activeFolderDetail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-in fade-in">
+        <div
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setActiveFolderDetail(null);
+            }
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-in fade-in"
+        >
           <div
             role="dialog"
             aria-modal="true"

@@ -16,7 +16,8 @@ export function Footer() {
             </div>
             <p className="mt-3 text-sm leading-relaxed text-mist-400">
               {SITE.tagline} · collections francophones, métadonnées en français
-              et débridage TorBox, configurés depuis un seul assistant.
+              et débridage (TorBox, AllDebrid, Real-Debrid ou Premiumize),
+              configurés depuis un seul assistant.
             </p>
           </div>
 
@@ -93,7 +94,8 @@ export function Footer() {
         <p className="mt-10 border-t border-line pt-6 text-xs leading-relaxed text-mist-500">
           {SITE.name} n&apos;héberge ni ne diffuse aucun contenu : la
           configuration s&apos;appuie sur vos propres comptes et services
-          (Nuvio, TorBox ou AllDebrid, Lumio, AIO Metadata). Vos clés
+          (Nuvio, TorBox, AllDebrid, Real-Debrid ou Premiumize, Lumio, AIO
+          Metadata). Vos clés
           d&apos;API sont saisies dans votre navigateur, transmises aux seuls
           services concernés et conservées nulle part sur ce site.
         </p>

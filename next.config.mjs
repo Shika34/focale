@@ -15,7 +15,8 @@ const contentSecurityPolicy = [
   // les API de débrideur testées depuis la page (AllDebrid et Premiumize, cf.
   // lib/debrid-key-test.ts) et l'instance AIO Metadata, dont la fenêtre de mise
   // à jour recharge puis réenregistre la configuration de l'utilisateur
-  // (cf. lib/aio-update.ts).
+  // (cf. lib/aio-update.ts). Le contrôle des manifests passe par /api/manifest-check
+  // ('self') pour ne pas ouvrir connect-src aux hôtes d'addons.
   "connect-src 'self' https://api.nuvio.tv https://api.alldebrid.fr https://www.premiumize.me https://aiometadata.elfhosted.com https://bingecat.com",
   "form-action 'self'",
   "frame-ancestors 'none'",

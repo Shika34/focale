@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildCometUrl,
-  buildFrenchioUrl,
   buildLoostreamUrl,
   buildLumioUrl,
   buildProvidedManifestUrl,
@@ -10,7 +9,6 @@ import {
   buildSubSenseUrl,
   buildTorrentioUrl,
   buildUwuFrUrl,
-  buildVfTrailerUrl,
   debridEntries,
   debridNames,
   debridUsableBy,
@@ -19,12 +17,6 @@ import {
 /** Décode une config base64 UTF-8 prise dans le chemin d'un manifest. */
 function decodePathConfig(url: string): Record<string, unknown> {
   const encoded = url.split("/").at(-2) ?? "";
-  return JSON.parse(Buffer.from(encoded, "base64").toString("utf8")) as Record<string, unknown>;
-}
-
-/** Décode une config base64url UTF-8 (VF Trailer). */
-function decodeBase64UrlConfig(url: string): Record<string, unknown> {
-  const encoded = (url.split("/").at(-2) ?? "").replace(/-/g, "+").replace(/_/g, "/");
   return JSON.parse(Buffer.from(encoded, "base64").toString("utf8")) as Record<string, unknown>;
 }
 
@@ -71,16 +63,12 @@ describe("debridEntriesFor / debridUsableBy", () => {
     ]);
   });
 
-  it("sait quels addons savent lire quelle clé", () => {
-    const premiumOnly = { premiumizeApiKey: "PM-KEY" };
-    const realDebridOnly = { realdebridApiKey: "RD-KEY" };
-
-    expect(debridUsableBy(premiumOnly, "frenchio")).toBe(false);
-    expect(debridUsableBy(premiumOnly, "uwu-fr")).toBe(false);
-    expect(debridUsableBy(realDebridOnly, "frenchio")).toBe(true);
-    expect(debridUsableBy(realDebridOnly, "uwu-fr")).toBe(false);
+  it("sait qu'UwU-FR ne lit que TorBox et AllDebrid", () => {
+    expect(debridUsableBy({ premiumizeApiKey: "PM-KEY" }, "uwu-fr")).toBe(false);
+    expect(debridUsableBy({ realdebridApiKey: "RD-KEY" }, "uwu-fr")).toBe(false);
+    expect(debridUsableBy({ alldebridApiKey: "AD-KEY" }, "uwu-fr")).toBe(true);
     expect(debridUsableBy(BOTH_KEYS, "uwu-fr")).toBe(true);
-    expect(debridUsableBy({}, "frenchio")).toBe(false);
+    expect(debridUsableBy({}, "uwu-fr")).toBe(false);
   });
 });
 
@@ -148,6 +136,14 @@ describe("buildCometUrl", () => {
       { service: "premiumize", apiKey: "PM-KEY" },
     ]);
   });
+
+  it("ne propose que des torrents en cache et remonte ceux du compte du débrideur", () => {
+    const config = decodePathConfig(buildCometUrl({ torboxApiKey: "TB-KEY" }));
+    // Un torrent hors cache laisse Nuvio charger sans fin.
+    expect(config.cachedOnly).toBe(true);
+    // Les fichiers ajoutés par l'utilisateur sur TorBox remontent aussi.
+    expect(config.scrapeDebridAccountTorrents).toBe(true);
+  });
 });
 
 describe("buildProvidedManifestUrl", () => {
@@ -155,7 +151,20 @@ describe("buildProvidedManifestUrl", () => {
     expect(buildProvidedManifestUrl("  https://mylumio.tv/abc/manifest.json ")).toBe(
       "https://mylumio.tv/abc/manifest.json",
     );
-    expect(buildProvidedManifestUrl("HTTP://exemple.fr/m.json")).toBe("HTTP://exemple.fr/m.json");
+    expect(buildProvidedManifestUrl("HTTP://exemple.fr/profil/manifest.json")).toBe(
+      "HTTP://exemple.fr/profil/manifest.json",
+    );
+  });
+
+  it("refuse un lien qui ne se termine pas par /manifest.json", () => {
+    expect(buildProvidedManifestUrl("https://mylumio.tv/configure")).toBe("");
+    expect(buildProvidedManifestUrl("https://mylumio.tv/")).toBe("");
+    expect(buildProvidedManifestUrl("https://exemple.fr/m.json")).toBe("");
+    expect(buildProvidedManifestUrl("https://exemple.fr/not-a-manifest.json")).toBe("");
+    expect(buildProvidedManifestUrl("https://exemple.fr/manifest.json.html")).toBe("");
+    expect(buildProvidedManifestUrl("https://")).toBe("");
+    expect(buildLumioUrl("https://mylumio.tv/configure")).toBe("");
+    expect(buildStreamFusionUrl("https://streamfusion.stremio-epsilon.ca/configure")).toBe("");
   });
 
   it("renvoie une chaîne vide pour une saisie absente ou non http(s)", () => {
@@ -200,32 +209,6 @@ describe("buildLoostreamUrl", () => {
   });
 });
 
-describe("buildFrenchioUrl", () => {
-  it("place chaque clé dans son propre champ et YGG d'abord dans l'ordre des fournisseurs", () => {
-    const config = decodePathConfig(buildFrenchioUrl(BOTH_KEYS, "TMDB-KEY"));
-    expect(config.tmdb_key).toBe("TMDB-KEY");
-    expect(config.torbox_key).toBe("TB-KEY");
-    expect(config.alldebrid_key).toBe("AD-KEY");
-    expect(config.providers_order).toEqual(["ygg", "torbox", "alldebrid"]);
-    expect(config.trackers).toEqual([]);
-  });
-
-  it("renvoie une chaîne vide sans clé TMDB ou sans débrideur", () => {
-    expect(buildFrenchioUrl(BOTH_KEYS, undefined)).toBe("");
-    expect(buildFrenchioUrl({}, "TMDB-KEY")).toBe("");
-  });
-
-  it("place la clé Real-Debrid dans realdebrid_key", () => {
-    const config = decodePathConfig(buildFrenchioUrl({ realdebridApiKey: "RD-KEY" }, "TMDB-KEY"));
-    expect(config.realdebrid_key).toBe("RD-KEY");
-    expect(config.providers_order).toEqual(["ygg", "realdebrid"]);
-  });
-
-  it("reste sans débrideur quand seule la clé Premiumize est fournie (Frenchio l'ignore)", () => {
-    expect(buildFrenchioUrl({ premiumizeApiKey: "PM-KEY" }, "TMDB-KEY")).toBe("");
-  });
-});
-
 describe("buildUwuFrUrl", () => {
   it("préfère le premier débrideur saisi et ne demande que des sous-titres français", () => {
     const config = decodePathConfig(buildUwuFrUrl(BOTH_KEYS, "TMDB-KEY"));
@@ -253,31 +236,5 @@ describe("buildUwuFrUrl", () => {
 
   it("garde TorBox comme débrideur préféré même quand les quatre clés sont fournies", () => {
     expect(decodePathConfig(buildUwuFrUrl(ALL_KEYS, "TMDB-KEY")).debrid_preferred).toBe("torbox");
-  });
-});
-
-describe("buildVfTrailerUrl", () => {
-  it("encode la clé TMDB et le pseudo dans une config base64url", () => {
-    const url = buildVfTrailerUrl("TMDB-KEY", "FOCALE");
-    expect(url.startsWith("https://vf-trailer-off.vercel.app/")).toBe(true);
-    expect(url.endsWith("/manifest.json")).toBe(true);
-    expect(decodeBase64UrlConfig(url)).toEqual({ pseudo: "FOCALE", tmdbKey: "TMDB-KEY" });
-  });
-
-  it("retombe sur le pseudo « Focale » et tronque à quarante caractères", () => {
-    expect(decodeBase64UrlConfig(buildVfTrailerUrl("K", "   ")).pseudo).toBe("Focale");
-    expect(
-      String(decodeBase64UrlConfig(buildVfTrailerUrl("K", "P".repeat(60))).pseudo),
-    ).toHaveLength(40);
-  });
-
-  it("n'utilise que des caractères compatibles avec un segment d'URL", () => {
-    const encoded = buildVfTrailerUrl("K", "Cinéma Français").split("/").at(-2) ?? "";
-    expect(encoded).toMatch(/^[A-Za-z0-9_-]+$/);
-  });
-
-  it("renvoie une chaîne vide sans clé TMDB (prérequis de l'addon)", () => {
-    expect(buildVfTrailerUrl(undefined, "FOCALE")).toBe("");
-    expect(buildVfTrailerUrl("   ", "FOCALE")).toBe("");
   });
 });
