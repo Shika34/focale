@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import collectionCounts from "@/lib/collection-counts.json";
 import {
@@ -11,6 +11,8 @@ import {
   CheckCircle2,
   AlertCircle,
   ExternalLink,
+  Eye,
+  EyeOff,
   Lock,
   Loader2,
   Tv,
@@ -31,6 +33,7 @@ import {
 } from "@/lib/nuvio-api";
 import {
   buildLumioUrl,
+  buildProvidedManifestUrl,
   buildStreamFusionUrl,
   debridNames,
   debridUsableBy,
@@ -93,14 +96,14 @@ function AccountQuestion({
         <button
           type="button"
           onClick={() => onAnswer(true)}
-          className="px-4 py-1.5 rounded-lg text-xs font-bold bg-sage-500/15 border border-sage-500/40 text-sage-300 hover:bg-sage-500/25 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sage-400/70 transition-colors"
+          className="min-h-[40px] px-4 py-2 rounded-lg text-xs font-bold bg-sage-500/15 border border-sage-500/40 text-sage-300 hover:bg-sage-500/25 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sage-400/70 transition-colors"
         >
           Oui
         </button>
         <button
           type="button"
           onClick={() => onAnswer(false)}
-          className="px-4 py-1.5 rounded-lg text-xs font-bold bg-gold-500/15 border border-gold-500/40 text-gold-300 hover:bg-gold-500/25 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
+          className="min-h-[40px] px-4 py-2 rounded-lg text-xs font-bold bg-gold-500/15 border border-gold-500/40 text-gold-300 hover:bg-gold-500/25 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
         >
           Non
         </button>
@@ -122,9 +125,9 @@ function GuideToggle({
       type="button"
       onClick={onClick}
       aria-expanded={open}
-      className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-gold-300 hover:text-gold-200 rounded-lg px-1.5 py-0.5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 shrink-0"
+      className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-gold-300 hover:text-gold-200 rounded-lg px-2 py-1 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 shrink-0"
     >
-      <BookOpen className="w-3 h-3" />
+      <BookOpen className="w-3.5 h-3.5" />
       <span>{open ? "Masquer le tutoriel" : "Voir le tutoriel"}</span>
     </button>
   );
@@ -137,10 +140,10 @@ function DirectKeyLink({ guide }: { guide: ProviderGuide }) {
       href={guide.keyUrl}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-sage-300 hover:text-sage-200 rounded-lg px-1.5 py-0.5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sage-400/70 shrink-0"
+      className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-sage-300 hover:text-sage-200 rounded-lg px-2 py-1 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sage-400/70 shrink-0"
     >
       <span>{guide.keyLabel}</span>
-      <ExternalLink className="w-3 h-3" />
+      <ExternalLink className="w-3.5 h-3.5" />
     </a>
   );
 }
@@ -201,29 +204,140 @@ function GuidePanel({
           href={guide.signupUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[11px] font-bold text-sage-300 bg-sage-500/10 border border-sage-500/30 hover:bg-sage-500/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sage-400/70 transition-colors"
+          className="inline-flex min-h-[40px] items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-sage-300 bg-sage-500/10 border border-sage-500/30 hover:bg-sage-500/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sage-400/70 transition-colors"
         >
           <span>{guide.signupLabel}</span>
-          <UserPlus className="w-3 h-3" />
+          <UserPlus className="w-3.5 h-3.5" />
         </a>
-        <a
-          href={guide.keyUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[11px] font-bold text-gold-300 bg-gold-500/10 border border-gold-500/30 hover:bg-gold-500/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
-        >
-          <span>{guide.keyLabel}</span>
-          <ExternalLink className="w-3 h-3" />
-        </a>
+        {guide.keyUrl !== guide.signupUrl && (
+          <a
+            href={guide.keyUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-[40px] items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-gold-300 bg-gold-500/10 border border-gold-500/30 hover:bg-gold-500/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
+          >
+            <span>{guide.keyLabel}</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        )}
         <button
           type="button"
           onClick={onReady}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[11px] font-bold text-mist-100 bg-gold-600 border border-gold-500 hover:bg-gold-500 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
+          className="inline-flex min-h-[40px] items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-ink bg-gold-400 hover:bg-gold-300 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
         >
           <span>{readyLabel}</span>
-          <ArrowRight className="w-3 h-3" />
+          <ArrowRight className="w-3.5 h-3.5" />
         </button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Contrôle réseau d'un lien de manifest saisi par l'utilisateur (Lumio,
+ * StreamFusion, Bingecat, ou AIO Metadata en saisie manuelle).
+ */
+function ManifestVerifyControl({
+  name,
+  rawUrl,
+  resolveUrl,
+  invalidMessage,
+  allowCopy = false,
+}: {
+  name: string;
+  rawUrl: string;
+  resolveUrl: (raw: string) => string;
+  invalidMessage: string;
+  allowCopy?: boolean;
+}) {
+  const [checked, setChecked] = useState<{
+    raw: string;
+    status: "checking" | "verified" | "error";
+    url?: string;
+    error?: string;
+  } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const seqRef = useRef(0);
+
+  const trimmed = rawUrl.trim();
+  const active = checked?.raw === trimmed ? checked : null;
+
+  if (!trimmed) return null;
+
+  const verify = async () => {
+    const resolved = resolveUrl(trimmed);
+    if (!resolved) {
+      setChecked({ raw: trimmed, status: "error", error: invalidMessage });
+      return;
+    }
+
+    const seq = ++seqRef.current;
+    setChecked({ raw: trimmed, status: "checking" });
+
+    try {
+      const { ready, failed } = await preflightManifests([{ name, url: resolved }]);
+      if (seqRef.current !== seq) return;
+      if (ready.length > 0) {
+        setChecked({ raw: trimmed, status: "verified", url: resolved });
+      } else {
+        const reason = failed[0]?.reason;
+        setChecked({
+          raw: trimmed,
+          status: "error",
+          error: reason
+            ? `Impossible de valider ce lien ${name} (${reason}). Vérifiez que vous avez copié l'adresse complète du manifest.`
+            : `Impossible de valider ce lien ${name}. Vérifiez que vous avez copié l'adresse complète du manifest.`,
+        });
+      }
+    } catch {
+      if (seqRef.current !== seq) return;
+      setChecked({
+        raw: trimmed,
+        status: "error",
+        error: `La vérification du lien ${name} a échoué. Vérifiez votre connexion, puis réessayez.`,
+      });
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={verify}
+          disabled={active?.status === "checking"}
+          className="inline-flex min-h-[40px] items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-sage-300 bg-sage-500/10 border border-sage-500/30 hover:bg-sage-500/20 disabled:opacity-60 disabled:cursor-wait focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sage-400/70 transition-colors"
+        >
+          {active?.status === "checking" && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+          <span>
+            {active?.status === "checking" ? "Vérification…" : `Vérifier mon lien ${name}`}
+          </span>
+        </button>
+        {allowCopy && active?.status === "verified" && active.url && (
+          <button
+            type="button"
+            onClick={() => {
+              navigator.clipboard.writeText(active.url!).then(() => {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+              });
+            }}
+            className="min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold text-gold-300 bg-gold-500/10 border border-gold-500/30 hover:bg-gold-500/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
+          >
+            {copied ? "Copié !" : "Copier le lien"}
+          </button>
+        )}
+      </div>
+      {active?.status === "verified" && active.url && (
+        <p role="status" className="text-xs text-sage-300 break-all">
+          Lien {name} validé : {active.url}
+        </p>
+      )}
+      {active?.status === "error" && active.error && (
+        <p role="alert" className="text-xs text-red-300 leading-relaxed">
+          {active.error}
+        </p>
+      )}
     </div>
   );
 }
@@ -244,18 +358,25 @@ function AioMetadataField({
   onPasswordChange,
   onGenerate,
 }: AioMetadataFieldProps) {
+  const passwordInputId = useId();
+  const manualInputId = useId();
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [manual, setManual] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [copied, setCopied] = useState(false);
-  const created = value.trim().length > 0;
+  // En saisie manuelle, on garde l'input ouvert pendant la frappe au lieu de
+  // basculer sur l'écran « Configuration prête » dès le premier caractère.
+  const generated = !manual && value.trim().length > 0;
   const passwordTooShort = password.trim().length < 6;
 
   const handleGenerate = async () => {
     setStatus("loading");
     setErrorMessage("");
     try {
-      onChange(await onGenerate());
+      const manifestUrl = await onGenerate();
+      setManual(false);
+      onChange(manifestUrl);
       setStatus("idle");
     } catch (error) {
       setStatus("error");
@@ -266,10 +387,10 @@ function AioMetadataField({
   return (
     <div className="p-4 rounded-2xl bg-surface-elevated/70 border border-surface-border/50 space-y-3">
       <div>
-        <label className="text-sm font-bold text-mist-100 flex items-center gap-2">
+        <div className="text-sm font-bold text-mist-100 flex items-center gap-2">
           <Key className="w-4 h-4 text-gold-400" />
           <span>AIO Metadata</span>
-        </label>
+        </div>
         <p className="text-xs text-mist-400 mt-1 leading-relaxed">
           Catalogues, affiches et métadonnées FR, créés avec vos clés TMDB / TVDB / MDBList.
           Choisissez un mot de passe de protection, puis cliquez sur « Créer ma
@@ -278,35 +399,55 @@ function AioMetadataField({
         </p>
       </div>
 
-      <div className="space-y-2 p-4 rounded-2xl bg-gold-950/25 border border-gold-500/30">
-        <label className="text-xs font-bold text-mist-100 flex items-center gap-1.5">
-          <Lock className="w-3.5 h-3.5 text-gold-400" />
-          <span>Mot de passe de protection AIO Metadata</span>
-        </label>
-        <input
-          type="password"
-          name="aio-protection-password"
-          autoComplete="new-password"
-          value={password}
-          onChange={(e) => onPasswordChange(e.target.value)}
-          placeholder="6 caractères minimum"
-          className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm placeholder-mist-500 focus:border-gold-500 focus:outline-hidden"
-        />
-        <p className="text-[11px] text-mist-400 leading-relaxed">
-          Il protège votre configuration AIO Metadata et servira à la modifier plus
-          tard : notez-le. C&apos;est un mot de passe différent de celui de votre
-          compte Nuvio.
-        </p>
-      </div>
+      {!manual && (
+        <div className="space-y-2 p-4 rounded-2xl bg-gold-950/25 border border-gold-500/30">
+          <label
+            htmlFor={passwordInputId}
+            className="text-xs font-bold text-mist-100 flex items-center gap-1.5"
+          >
+            <Lock className="w-3.5 h-3.5 text-gold-400" />
+            <span>Mot de passe de protection AIO Metadata</span>
+          </label>
+          <div className="relative">
+            <input
+              id={passwordInputId}
+              type={showPassword ? "text" : "password"}
+              name="aio-protection-password"
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => onPasswordChange(e.target.value)}
+              placeholder="6 caractères minimum"
+              className="w-full pl-3.5 pr-11 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm placeholder-mist-500 focus:border-gold-500 focus:outline-hidden"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((current) => !current)}
+              aria-label={
+                showPassword
+                  ? "Masquer le mot de passe AIO Metadata"
+                  : "Afficher le mot de passe AIO Metadata"
+              }
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-lg text-mist-400 hover:text-mist-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70"
+            >
+              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
+          <p className="text-xs text-mist-400 leading-relaxed">
+            Il protège votre configuration AIO Metadata et servira à la modifier plus
+            tard : notez-le. C&apos;est un mot de passe différent de celui de votre
+            compte Nuvio.
+          </p>
+        </div>
+      )}
 
-      {created ? (
+      {generated ? (
         <div className="space-y-2">
-          <p className="text-[11px] font-semibold text-sage-300 flex items-center gap-1.5">
+          <p className="text-xs font-semibold text-sage-300 flex items-center gap-1.5">
             <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
             <span>Configuration prête : elle sera installée avec le profil Nuvio.</span>
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <code className="flex-1 min-w-0 break-all text-[11px] text-mist-300 bg-surface px-3 py-2 rounded-xl border border-surface-border">
+            <code className="flex-1 min-w-0 break-all text-xs text-mist-300 bg-surface px-3 py-2 rounded-xl border border-surface-border">
               {value}
             </code>
             <button
@@ -317,18 +458,54 @@ function AioMetadataField({
                   setTimeout(() => setCopied(false), 2000);
                 });
               }}
-              className="px-3.5 py-2 rounded-xl text-[11px] font-bold text-gold-300 bg-gold-500/10 border border-gold-500/30 hover:bg-gold-500/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
+              className="min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold text-gold-300 bg-gold-500/10 border border-gold-500/30 hover:bg-gold-500/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
             >
               {copied ? "Copié !" : "Copier"}
             </button>
             <button
               type="button"
               onClick={() => onChange("")}
-              className="px-3.5 py-2 rounded-xl text-[11px] font-bold text-mist-300 glass-panel border border-surface-border hover:bg-surface-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mist-400/70 transition-colors"
+              className="min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold text-mist-300 glass-panel border border-surface-border hover:bg-surface-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mist-400/70 transition-colors"
             >
               Recommencer
             </button>
           </div>
+        </div>
+      ) : manual ? (
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label htmlFor={manualInputId} className="text-xs font-bold text-mist-100">
+              Lien de manifest AIO Metadata existant
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setManual(false);
+                onChange("");
+              }}
+              className="min-h-[36px] text-xs font-semibold text-mist-400 hover:text-mist-200 underline decoration-dotted rounded-lg px-1.5"
+            >
+              Revenir à la création automatique
+            </button>
+          </div>
+          <input
+            id={manualInputId}
+            type="text"
+            name="aio-manifest-url"
+            autoComplete="off"
+            spellCheck={false}
+            inputMode="url"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder="https://aiometadata.elfhosted.com/stremio/xxxxxxxx/manifest.json"
+            className="w-full px-4 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm placeholder-mist-500 focus:border-gold-500 focus:outline-hidden"
+          />
+          <ManifestVerifyControl
+            name="AIO Metadata"
+            rawUrl={value}
+            resolveUrl={buildProvidedManifestUrl}
+            invalidMessage="Lien invalide : collez l'adresse complète du manifest AIO Metadata (commence par https:// et se termine par /manifest.json)."
+          />
         </div>
       ) : (
         <div className="space-y-2">
@@ -337,7 +514,7 @@ function AioMetadataField({
               type="button"
               onClick={handleGenerate}
               disabled={status === "loading" || passwordTooShort}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[11px] font-bold text-mist-100 bg-gold-600 border border-gold-500 hover:bg-gold-500 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
+              className="inline-flex min-h-[42px] items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-ink bg-gold-400 hover:bg-gold-300 disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
             >
               {status === "loading" ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -346,41 +523,25 @@ function AioMetadataField({
               )}
               <span>{status === "loading" ? "Création en cours…" : "Créer ma configuration AIO Metadata"}</span>
             </button>
-            {!manual && (
-              <button
-                type="button"
-                onClick={() => setManual(true)}
-                className="text-[11px] font-semibold text-mist-400 hover:text-mist-200 underline decoration-dotted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mist-400/70 rounded-lg px-1"
-              >
-                J&apos;ai déjà une configuration, saisir mon lien
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setManual(true)}
+              className="min-h-[40px] text-xs font-semibold text-mist-400 hover:text-mist-200 underline decoration-dotted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mist-400/70 rounded-lg px-2"
+            >
+              J&apos;ai déjà une configuration, saisir mon lien
+            </button>
           </div>
 
           {passwordTooShort && (
-            <p className="text-[11px] text-gold-300 leading-relaxed">
+            <p className="text-xs text-gold-300 leading-relaxed">
               Choisissez d&apos;abord un mot de passe de protection (6 caractères minimum) ci-dessus.
             </p>
-          )}
-
-          {manual && (
-            <input
-              type="text"
-              name="aio-manifest-url"
-              autoComplete="off"
-              spellCheck={false}
-              inputMode="url"
-              value={value}
-              onChange={(e) => onChange(e.target.value)}
-              placeholder="https://aiometadata.elfhosted.com/stremio/xxxxxxxx/manifest.json"
-              className="w-full px-4 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm placeholder-mist-500 focus:border-gold-500 focus:outline-hidden"
-            />
           )}
         </div>
       )}
 
       {status === "error" && errorMessage && (
-        <p className="text-[11px] text-red-300 flex items-start gap-1.5 leading-relaxed">
+        <p className="text-xs text-red-300 flex items-start gap-1.5 leading-relaxed">
           <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
           <span>{errorMessage}</span>
         </p>
@@ -399,22 +560,45 @@ function GuideField({
   secret = false,
   children,
 }: GuideFieldProps) {
-  const [answer, setAnswer] = useState<"unset" | "yes" | "no">("unset");
+  const inputId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
+  // Si une valeur est déjà saisie (retour depuis une étape suivante), on
+  // rouvre directement le champ au lieu de reposer la question « Oui / Non ».
+  const [answer, setAnswer] = useState<"unset" | "yes" | "no">(() =>
+    value.trim() ? "yes" : "unset",
+  );
   const [guideOpen, setGuideOpen] = useState(false);
+  const [revealed, setRevealed] = useState(false);
   const showGuide = guideOpen || answer === "no";
+  const filled = value.trim().length > 0;
+
+  const openInputAndFocus = () => {
+    setAnswer("yes");
+    setGuideOpen(false);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
 
   return (
     <div className="p-4 rounded-2xl bg-surface-elevated/70 border border-surface-border/50 space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
         <div>
-          <label className="text-sm font-bold text-mist-100 flex items-center gap-2">
-            <Key className="w-4 h-4 text-gold-400" />
+          <label
+            htmlFor={answer === "yes" ? inputId : undefined}
+            className="text-sm font-bold text-mist-100 flex flex-wrap items-center gap-2"
+          >
+            <Key className="w-4 h-4 text-gold-400 shrink-0" />
             <span>{label}</span>
+            {filled && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-sage-500/35 bg-sage-500/15 px-2 py-0.5 text-[11px] font-semibold text-sage-300">
+                <CheckCircle2 className="w-3 h-3" />
+                <span>{secret ? "Clé renseignée" : "Lien saisi"}</span>
+              </span>
+            )}
           </label>
           <p className="text-xs text-mist-400 mt-1 leading-relaxed">{description}</p>
         </div>
         {answer !== "unset" && (
-          <div className="flex flex-col items-start sm:items-end gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center sm:flex-col sm:items-end gap-1 shrink-0">
             <GuideToggle open={guideOpen} onClick={() => setGuideOpen((current) => !current)} />
             {!showGuide && <DirectKeyLink guide={guide} />}
           </div>
@@ -425,8 +609,12 @@ function GuideField({
         <AccountQuestion
           question={guide.question}
           onAnswer={(hasAccount) => {
-            setAnswer(hasAccount ? "yes" : "no");
-            setGuideOpen(!hasAccount);
+            if (hasAccount) {
+              openInputAndFocus();
+            } else {
+              setAnswer("no");
+              setGuideOpen(true);
+            }
           }}
         />
       )}
@@ -435,10 +623,7 @@ function GuideField({
         <GuidePanel
           guide={guide}
           readyLabel={secret ? "J'ai ma clé, je la colle" : "J'ai mon lien, je le colle"}
-          onReady={() => {
-            setAnswer("yes");
-            setGuideOpen(false);
-          }}
+          onReady={openInputAndFocus}
         />
       )}
 
@@ -446,15 +631,30 @@ function GuideField({
         <>
           {/* Le navigateur remplirait sinon ces champs avec l'identifiant du
               site : les clés et les liens ne sont pas des identifiants. */}
-          <input
-            type={secret ? "password" : "text"}
-            autoComplete={secret ? "new-password" : "off"}
-            spellCheck={false}
-            value={value}
-            onChange={(e) => onChange(e.target.value)}
-            placeholder={placeholder}
-            className="w-full px-4 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm placeholder-mist-500 focus:border-gold-500 focus:outline-hidden"
-          />
+          <div className="relative">
+            <input
+              ref={inputRef}
+              id={inputId}
+              type={secret && !revealed ? "password" : "text"}
+              autoComplete={secret ? "new-password" : "off"}
+              spellCheck={false}
+              inputMode={secret ? undefined : "url"}
+              value={value}
+              onChange={(e) => onChange(e.target.value)}
+              placeholder={placeholder}
+              className={`w-full pl-4 ${secret ? "pr-11" : "pr-4"} py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm placeholder-mist-500 focus:border-gold-500 focus:outline-hidden`}
+            />
+            {secret && (
+              <button
+                type="button"
+                onClick={() => setRevealed((current) => !current)}
+                aria-label={revealed ? `Masquer ${label}` : `Afficher ${label}`}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-lg text-mist-400 hover:text-mist-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70"
+              >
+                {revealed ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            )}
+          </div>
           {children}
         </>
       )}
@@ -469,6 +669,8 @@ interface AddonToggleProps {
   onChange: (checked: boolean) => void;
   /** Clé manquante à l'étape 2 : l'addon ne peut pas être généré. */
   blockedReason?: string;
+  /** Retour direct à l'étape 2 pour renseigner la clé manquante. */
+  onGoToKeys?: () => void;
 }
 
 /** Addon du pack français configuré automatiquement par l'assistant. */
@@ -478,45 +680,57 @@ function AddonToggle({
   checked,
   onChange,
   blockedReason,
+  onGoToKeys,
 }: AddonToggleProps) {
   const disabled = Boolean(blockedReason);
 
   return (
-    <label
-      className={`flex items-start gap-3 rounded-xl border px-3.5 py-3 transition-colors ${
+    <div
+      className={`rounded-xl border px-3.5 py-3 transition-colors space-y-2 ${
         disabled
           ? "border-surface-border/40 bg-surface/40"
-          : "border-surface-border/60 bg-surface/60 hover:border-gold-500/40 cursor-pointer"
+          : "border-surface-border/60 bg-surface/60 hover:border-gold-500/40"
       }`}
     >
-      <input
-        type="checkbox"
-        checked={!disabled && checked}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.checked)}
-        className="mt-0.5 h-4 w-4 shrink-0 accent-gold-400 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70"
-      />
-      <span className="space-y-1">
-        <span className="flex flex-wrap items-center gap-2">
-          <span
-            className={`text-sm font-bold ${disabled ? "text-mist-400" : "text-mist-100"}`}
-          >
-            {name}
+      <label className={`flex items-start gap-3 ${disabled ? "" : "cursor-pointer"}`}>
+        <input
+          type="checkbox"
+          checked={!disabled && checked}
+          disabled={disabled}
+          onChange={(event) => onChange(event.target.checked)}
+          className="mt-0.5 h-4 w-4 shrink-0 accent-gold-400 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70"
+        />
+        <span className="space-y-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <span
+              className={`text-sm font-bold ${disabled ? "text-mist-400" : "text-mist-100"}`}
+            >
+              {name}
+            </span>
+            <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-sage-300 bg-sage-500/10 border border-sage-500/30 rounded-full px-2 py-0.5">
+              Configuration automatique
+            </span>
           </span>
-          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-sage-300 bg-sage-500/10 border border-sage-500/30 rounded-full px-2 py-0.5">
-            Configuration automatique
+          <span className="block text-xs leading-relaxed text-mist-400">
+            {description}
           </span>
         </span>
-        <span className="block text-[11px] leading-relaxed text-mist-400">
-          {description}
-        </span>
-        {blockedReason && (
-          <span className="block text-[11px] leading-relaxed text-gold-300">
-            {blockedReason}
-          </span>
-        )}
-      </span>
-    </label>
+      </label>
+      {blockedReason && (
+        <div className="pl-7 flex flex-wrap items-center gap-2 text-xs leading-relaxed text-gold-300">
+          <span>{blockedReason}</span>
+          {onGoToKeys && (
+            <button
+              type="button"
+              onClick={onGoToKeys}
+              className="underline decoration-gold-400/60 underline-offset-4 font-semibold hover:text-gold-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 rounded-sm"
+            >
+              Revenir à l&apos;étape 2
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -571,7 +785,7 @@ function DebridKeyTest({
         type="button"
         onClick={run}
         disabled={testing}
-        className="inline-flex items-center gap-2 rounded-lg border border-surface-border bg-surface px-4 py-2 text-[11px] font-bold text-mist-200 hover:bg-surface-hover disabled:opacity-60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
+        className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-surface-border bg-surface px-4 py-2 text-xs font-bold text-mist-200 hover:bg-surface-hover disabled:opacity-60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
       >
         {testing ? (
           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -674,16 +888,18 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
     debrid: boolean;
     tmdb: boolean;
   } | null>(null);
-  const [lumioUrlCopied, setLumioUrlCopied] = useState(false);
-  const [lumioVerifiedUrl, setLumioVerifiedUrl] = useState<string | null>(null);
-  const [lumioVerificationStatus, setLumioVerificationStatus] = useState<
-    "idle" | "checking" | "verified" | "error"
-  >("idle");
-  const [lumioVerificationError, setLumioVerificationError] = useState("");
-  const lumioCheckSeqRef = useRef(0);
+  /** Alerte à l'étape 3 si un mot de passe AIO Metadata est saisi sans avoir créé la config. */
+  const [aioPendingWarning, setAioPendingWarning] = useState(false);
+  const [showNuvioPassword, setShowNuvioPassword] = useState(false);
+  const sendingRef = useRef(false);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const successTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const emailFieldId = useId();
+  const passwordFieldId = useId();
+  const profileFieldId = useId();
+  const bingecatFieldId = useId();
   const totalSteps = 4;
 
   /**
@@ -711,10 +927,15 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
     };
   }, []);
 
-  // Fermeture au clavier (Échap) et blocage du défilement de la page derrière.
+  // Remonte le défilement interne en haut à chaque changement d'étape ou d'écran.
+  useEffect(() => {
+    scrollContainerRef.current?.scrollTo({ top: 0 });
+  }, [step, viewState]);
+
+  // Fermeture au clavier (Échap, bloquée pendant l'envoi) et blocage du scroll arrière-plan.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && viewState !== "installing") onClose();
     };
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -724,7 +945,7 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
       document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = previousOverflow;
     };
-  }, [onClose]);
+  }, [onClose, viewState]);
 
   /** Crée la configuration AIO Metadata côté serveur, avec les clés de l'étape 2. */
   const createAioMetadataConfig = async (): Promise<string> => {
@@ -742,50 +963,8 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
     if (!res.ok || !data?.manifestUrl) {
       throw new Error(data?.error || "La création de la configuration AIO Metadata a échoué.");
     }
+    setAioPendingWarning(false);
     return data.manifestUrl as string;
-  };
-
-  /** Vérifie le format puis l'accessibilité réelle du manifest Lumio. */
-  const verifyLumioManifest = async () => {
-    const resolvedUrl = buildLumioUrl(lumioManifestUrl);
-    if (!resolvedUrl) {
-      setLumioVerifiedUrl(null);
-      setLumioVerificationStatus("error");
-      setLumioVerificationError(
-        "Lien invalide : collez l'URL complète de votre manifest Lumio (elle commence par https:// et se termine par /manifest.json).",
-      );
-      return;
-    }
-
-    const seq = ++lumioCheckSeqRef.current;
-    setLumioVerificationStatus("checking");
-    setLumioVerifiedUrl(null);
-    setLumioVerificationError("");
-
-    try {
-      const { ready, failed } = await preflightManifests([
-        { name: "Lumio", url: resolvedUrl },
-      ]);
-      if (lumioCheckSeqRef.current !== seq) return;
-      if (ready.length > 0) {
-        setLumioVerifiedUrl(resolvedUrl);
-        setLumioVerificationStatus("verified");
-      } else {
-        const reason = failed[0]?.reason;
-        setLumioVerificationStatus("error");
-        setLumioVerificationError(
-          reason
-            ? `Impossible de valider ce lien Lumio (${reason}). Vérifiez que vous avez bien copié le lien /manifest.json de votre profil Lumio.`
-            : "Impossible de valider ce lien Lumio. Vérifiez que vous avez bien copié le lien /manifest.json de votre profil Lumio.",
-        );
-      }
-    } catch {
-      if (lumioCheckSeqRef.current !== seq) return;
-      setLumioVerificationStatus("error");
-      setLumioVerificationError(
-        "La vérification du lien Lumio a échoué. Vérifiez votre connexion, puis réessayez.",
-      );
-    }
   };
 
   /**
@@ -861,7 +1040,13 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
       }
     }
 
+    if (step === 3 && protectionPassword.trim().length >= 6 && !aioMetadataUrl.trim()) {
+      setAioPendingWarning(true);
+      return;
+    }
+
     setMissingKeysWarning(null);
+    setAioPendingWarning(false);
 
     if (step < totalSteps) {
       setStep((currentStep) => (currentStep + 1) as WizardStep);
@@ -871,18 +1056,23 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
   const goToPreviousStep = () => {
     setErrorMessage("");
     setMissingKeysWarning(null);
+    setAioPendingWarning(false);
     if (step > 1) {
       setStep((currentStep) => (currentStep - 1) as WizardStep);
     }
   };
 
   const handleSendToNuvio = async () => {
-    if (!email.trim() || !password.trim()) {
-      setErrorMessage("Veuillez renseigner votre email et votre mot de passe Nuvio.");
+    if (sendingRef.current) return;
+
+    const credentialsIssue = validateNuvioCredentials(email, password);
+    if (credentialsIssue) {
+      setErrorMessage(credentialsIssue);
       setStep(1);
       return;
     }
 
+    sendingRef.current = true;
     setErrorMessage("");
     setViewState("installing");
 
@@ -917,18 +1107,17 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
       setTargetProfileName(targetProfile.name);
 
       setProgressState({
-        step: "Préparation des addons personnalisés",
-        percent: 60,
-        details: "Préparation de votre configuration AIO Metadata et de vos addons…",
-      });
-
-      setProgressState({
         step: "Ajout des collections françaises",
-        percent: 70,
+        percent: 65,
         details: `Envoi des ${collectionCounts.collections} collections et ${collectionCounts.folders} dossiers francophones…`,
       });
 
       const collRes = await fetch("/nuvio-collections-fr.json");
+      if (!collRes.ok) {
+        throw new Error(
+          "La liste des collections n'a pas pu être téléchargée depuis ce site. Rechargez la page, puis réessayez.",
+        );
+      }
       const fullCollections = await collRes.json();
       // Les visuels « En vedette » de Kaptain sont remplacés sur place tous les
       // quatorze jours : une version par cycle évite que Nuvio resserve l'ancienne
@@ -972,7 +1161,7 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
           ...debridKeySet,
         },
         {
-          aioMetadataUrl,
+          aioMetadataUrl: validAioUrl || undefined,
           lumioManifestUrl,
           streamFusionManifestUrl,
           bingecatManifestUrl,
@@ -1125,6 +1314,8 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
       console.error(err);
       setErrorMessage(err instanceof Error ? err.message : "Une erreur est survenue lors de la configuration.");
       setViewState("form");
+    } finally {
+      sendingRef.current = false;
     }
   };
 
@@ -1143,30 +1334,50 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
   const selectedDebridNames = debridNames(debridKeySet);
   const hasTmdbKey = Boolean(tmdbKey.trim());
   const canUseUwuFr = debridUsableBy(debridKeySet, "uwu-fr");
+  const validAioUrl = buildProvidedManifestUrl(aioMetadataUrl);
   const validLumioUrl = buildLumioUrl(lumioManifestUrl);
   const validStreamFusionUrl = buildStreamFusionUrl(streamFusionManifestUrl);
+  const validBingecatUrl = normaliseBingecatManifestUrl(bingecatManifestUrl);
 
-  /** Addons français retenus, pour un récapitulatif et un écran de fin exacts. */
-  const frenchAddons = [
+  /** Addons français configurés automatiquement. */
+  const autoFrenchAddons = [
     ...(includeLoostream && hasTmdbKey ? ["Loostream"] : []),
     ...(includeUwuFr && canUseUwuFr && hasTmdbKey ? ["UwU-FR"] : []),
+  ];
+  /** Tous les addons français retenus (auto + StreamFusion). */
+  const frenchAddons = [
+    ...autoFrenchAddons,
     ...(validStreamFusionUrl ? ["StreamFusion"] : []),
-    ...(bingecatManifestUrl.trim() ? ["Bingecat"] : []),
   ];
 
   /** Contenu réellement installé, pour un récapitulatif de fin exact. */
   const installedContents = [
     "la collection complète",
     "les addons de base",
-    ...(aioMetadataUrl.trim() ? ["votre configuration AIO Metadata"] : []),
+    ...(validAioUrl ? ["votre configuration AIO Metadata"] : []),
     ...(validLumioUrl ? ["votre profil Lumio"] : []),
+    ...(validBingecatUrl ? ["vos recommandations Bingecat"] : []),
     ...(frenchAddons.length > 0
       ? [`les addons français (${formatFrenchList(frenchAddons)})`]
       : []),
   ];
 
+  const handleStep1Enter = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      void goToNextStep();
+    }
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in">
+    <div
+      onClick={(event) => {
+        if (event.target === event.currentTarget && viewState !== "installing") {
+          onClose();
+        }
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in"
+    >
       <div
         role="dialog"
         aria-modal="true"
@@ -1188,17 +1399,19 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
               </p>
             </div>
           </div>
-          <button
-            ref={closeButtonRef}
-            onClick={onClose}
-            className="p-2 rounded-xl text-mist-400 hover:text-mist-100 hover:bg-surface-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
-            aria-label="Fermer le configurateur"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          {viewState !== "installing" && (
+            <button
+              ref={closeButtonRef}
+              onClick={onClose}
+              className="flex h-11 w-11 items-center justify-center rounded-xl text-mist-400 hover:text-mist-100 hover:bg-surface-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
+              aria-label="Fermer le configurateur"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
         </div>
 
-        <div className="p-5 sm:p-7 overflow-y-auto flex-1 space-y-6">
+        <div ref={scrollContainerRef} className="p-5 sm:p-7 overflow-y-auto flex-1 space-y-6">
           {viewState === "form" && (
             <div className="space-y-6 animate-in fade-in">
               <div className="space-y-3">
@@ -1272,12 +1485,16 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-mist-100 flex items-center gap-1.5">
+                      <label
+                        htmlFor={emailFieldId}
+                        className="text-xs font-bold text-mist-100 flex items-center gap-1.5"
+                      >
                         <Mail className="w-3.5 h-3.5 text-gold-400" />
                         <span>Email Nuvio</span>
                       </label>
                       <input
                         ref={emailInputRef}
+                        id={emailFieldId}
                         type="email"
                         required
                         name="nuvio-email"
@@ -1286,25 +1503,49 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                         placeholder="votre-email@exemple.com"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
+                        onKeyDown={handleStep1Enter}
                         className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm focus:border-gold-500 focus:outline-hidden"
                       />
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-mist-100 flex items-center gap-1.5">
+                      <label
+                        htmlFor={passwordFieldId}
+                        className="text-xs font-bold text-mist-100 flex items-center gap-1.5"
+                      >
                         <Lock className="w-3.5 h-3.5 text-gold-400" />
                         <span>Mot de passe</span>
                       </label>
-                      <input
-                        type="password"
-                        required
-                        name="nuvio-password"
-                        autoComplete="current-password"
-                        placeholder="Votre mot de passe"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm focus:border-gold-500 focus:outline-hidden"
-                      />
+                      <div className="relative">
+                        <input
+                          id={passwordFieldId}
+                          type={showNuvioPassword ? "text" : "password"}
+                          required
+                          name="nuvio-password"
+                          autoComplete="current-password"
+                          placeholder="Votre mot de passe (6 car. min.)"
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          onKeyDown={handleStep1Enter}
+                          className="w-full pl-3.5 pr-11 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm focus:border-gold-500 focus:outline-hidden"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNuvioPassword((current) => !current)}
+                          aria-label={
+                            showNuvioPassword
+                              ? "Masquer le mot de passe"
+                              : "Afficher le mot de passe"
+                          }
+                          className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-lg text-mist-400 hover:text-mist-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70"
+                        >
+                          {showNuvioPassword ? (
+                            <EyeOff className="w-4 h-4" />
+                          ) : (
+                            <Eye className="w-4 h-4" />
+                          )}
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -1322,7 +1563,10 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                   <div className="p-4 rounded-2xl bg-surface-elevated/70 border border-surface-border/50 space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
                       <div>
-                        <label className="text-sm font-bold text-mist-100 flex items-center gap-2">
+                        <label
+                          htmlFor={profileFieldId}
+                          className="text-sm font-bold text-mist-100 flex items-center gap-2"
+                        >
                           <UserPlus className="w-4 h-4 text-gold-400" />
                           <span>Nom du profil Nuvio à créer</span>
                         </label>
@@ -1333,12 +1577,14 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                         </p>
                       </div>
                       <input
+                        id={profileFieldId}
                         type="text"
                         name="nuvio-profile-name"
                         autoComplete="off"
                         spellCheck={false}
                         value={profileName}
                         onChange={(e) => setProfileName(e.target.value)}
+                        onKeyDown={handleStep1Enter}
                         maxLength={30}
                         placeholder="FOCALE"
                         aria-label="Nom du profil Nuvio à créer"
@@ -1346,7 +1592,7 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                       />
                     </div>
 
-                    <p className="text-[11px] text-mist-500 leading-relaxed">
+                    <p className="text-xs text-mist-400 leading-relaxed">
                       Ce nom est celui que vous retrouverez dans l&apos;application Nuvio,
                       une fois connecté.
                     </p>
@@ -1374,98 +1620,129 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                     </p>
                   </div>
 
-                  <GuideField
-                    label="TorBox"
-                    description="Débrite vos flux via votre compte TorBox. Nuvio l'intègre nativement, et le parrainage offre jusqu'à 84 jours."
-                    value={torboxKey}
-                    placeholder="Collez votre clé API TorBox…"
-                    guide={PROVIDER_GUIDES.torbox}
-                    secret
-                    onChange={(value) => {
-                      setTorboxKey(value);
-                      setMissingKeysWarning(null);
-                    }}
-                  />
-                  <GuideField
-                    label="AllDebrid"
-                    description="Votre clé AllDebrid alimente Torrentio, Comet et UwU-FR, comme celle de TorBox. Vous pouvez renseigner plusieurs débrideurs si vous avez plusieurs comptes."
-                    value={alldebridKey}
-                    placeholder="Collez votre clé API AllDebrid…"
-                    guide={PROVIDER_GUIDES.alldebrid}
-                    secret
-                    onChange={(value) => {
-                      setAlldebridKey(value);
-                      setMissingKeysWarning(null);
-                    }}
-                  >
-                    <DebridKeyTest
-                      apiKey={alldebridKey}
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-surface-border/60 pb-2">
+                      <div>
+                        <h5 className="text-xs font-bold uppercase tracking-wider text-gold-300">
+                          1. Votre débrideur (un seul suffit)
+                        </h5>
+                        <p className="text-xs text-mist-400 mt-0.5">
+                          Ne remplissez que celui dont vous avez un compte : laissez les trois autres de côté.
+                        </p>
+                      </div>
+                      {selectedDebridNames && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-sage-500/35 bg-sage-500/15 px-2.5 py-1 text-xs font-semibold text-sage-300">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>{selectedDebridNames}</span>
+                        </span>
+                      )}
+                    </div>
+
+                    <GuideField
+                      label="TorBox"
+                      description="Débride vos flux via votre compte TorBox. Nuvio l'intègre nativement (avec Bibliothèque → Cloud), et le parrainage offre jusqu'à 84 jours."
+                      value={torboxKey}
+                      placeholder="Collez votre clé API TorBox…"
+                      guide={PROVIDER_GUIDES.torbox}
+                      secret
+                      onChange={(value) => {
+                        setTorboxKey(value);
+                        setMissingKeysWarning(null);
+                      }}
+                    />
+                    <GuideField
                       label="AllDebrid"
-                      hint="Le test part de votre navigateur : il vérifie la clé et que votre connexion n'est pas bloquée par AllDebrid."
-                      check={checkAlldebridKey}
+                      description="Votre clé AllDebrid alimente Torrentio, Comet et UwU-FR, comme celle de TorBox. Vous pouvez renseigner plusieurs débrideurs si vous avez plusieurs comptes."
+                      value={alldebridKey}
+                      placeholder="Collez votre clé API AllDebrid…"
+                      guide={PROVIDER_GUIDES.alldebrid}
+                      secret
+                      onChange={(value) => {
+                        setAlldebridKey(value);
+                        setMissingKeysWarning(null);
+                      }}
+                    >
+                      <DebridKeyTest
+                        apiKey={alldebridKey}
+                        label="AllDebrid"
+                        hint="Le test part de votre navigateur : il vérifie la clé et que votre connexion n'est pas bloquée par AllDebrid."
+                        check={checkAlldebridKey}
+                      />
+                    </GuideField>
+                    <GuideField
+                      label="Real-Debrid"
+                      description="Votre clé Real-Debrid alimente Torrentio et Comet. Nuvio l'accepte aussi dans votre profil, sans l'afficher dans ses services connectés."
+                      value={realdebridKey}
+                      placeholder="Collez votre jeton privé Real-Debrid…"
+                      guide={PROVIDER_GUIDES.realdebrid}
+                      secret
+                      onChange={(value) => {
+                        setRealdebridKey(value);
+                        setMissingKeysWarning(null);
+                      }}
                     />
-                  </GuideField>
-                  <GuideField
-                    label="Real-Debrid"
-                    description="Votre clé Real-Debrid alimente Torrentio et Comet. Nuvio l'accepte aussi dans votre profil, sans l'afficher dans ses services connectés."
-                    value={realdebridKey}
-                    placeholder="Collez votre jeton privé Real-Debrid…"
-                    guide={PROVIDER_GUIDES.realdebrid}
-                    secret
-                    onChange={(value) => {
-                      setRealdebridKey(value);
-                      setMissingKeysWarning(null);
-                    }}
-                  />
-                  <GuideField
-                    label="Premiumize"
-                    description="Votre clé Premiumize alimente Torrentio et Comet. Nuvio l'intègre nativement, comme TorBox."
-                    value={premiumizeKey}
-                    placeholder="Collez votre clé API Premiumize…"
-                    guide={PROVIDER_GUIDES.premiumize}
-                    secret
-                    onChange={(value) => {
-                      setPremiumizeKey(value);
-                      setMissingKeysWarning(null);
-                    }}
-                  >
-                    <DebridKeyTest
-                      apiKey={premiumizeKey}
+                    <GuideField
                       label="Premiumize"
-                      hint="Le test part de votre navigateur : il vérifie la clé et que votre abonnement est actif."
-                      check={checkPremiumizeKey}
+                      description="Votre clé Premiumize alimente Torrentio et Comet. Nuvio l'intègre nativement, comme TorBox."
+                      value={premiumizeKey}
+                      placeholder="Collez votre clé API Premiumize…"
+                      guide={PROVIDER_GUIDES.premiumize}
+                      secret
+                      onChange={(value) => {
+                        setPremiumizeKey(value);
+                        setMissingKeysWarning(null);
+                      }}
+                    >
+                      <DebridKeyTest
+                        apiKey={premiumizeKey}
+                        label="Premiumize"
+                        hint="Le test part de votre navigateur : il vérifie la clé et que votre abonnement est actif."
+                        check={checkPremiumizeKey}
+                      />
+                    </GuideField>
+                  </div>
+
+                  <div className="space-y-3 pt-2">
+                    <div className="border-b border-surface-border/60 pb-2">
+                      <h5 className="text-xs font-bold uppercase tracking-wider text-gold-300">
+                        2. Métadonnées (TMDB recommandé, TVDB et MDBList optionnels)
+                      </h5>
+                      <p className="text-xs text-mist-400 mt-0.5">
+                        Affiches, résumés, notes et catalogues français dans AIO Metadata et Nuvio Desktop.
+                      </p>
+                    </div>
+
+                    <GuideField
+                      label="TMDB (fortement recommandé)"
+                      description="Affiches, résumés, notes et métadonnées de films en français. Clé reprise dans le profil : indispensable à l'application Nuvio Desktop, qui n'a pas de clé TMDB intégrée."
+                      value={tmdbKey}
+                      placeholder="Collez votre clé API TMDB…"
+                      guide={PROVIDER_GUIDES.tmdb}
+                      secret
+                      onChange={(value) => {
+                        setTmdbKey(value);
+                        setMissingKeysWarning(null);
+                      }}
                     />
-                  </GuideField>
-                  <GuideField
-                    label="TMDB (fortement recommandé)"
-                    description="Affiches, résumés, notes et métadonnées de films en français. Clé reprise dans le profil : indispensable à l'application Nuvio Desktop, qui n'a pas de clé TMDB intégrée."
-                    value={tmdbKey}
-                    placeholder="Collez votre clé API TMDB…"
-                    guide={PROVIDER_GUIDES.tmdb}
-                    secret
-                    onChange={(value) => {
-                      setTmdbKey(value);
-                      setMissingKeysWarning(null);
-                    }}
-                  />
-                  <GuideField
-                    label="TVDB"
-                    description="Métadonnées séries, saisons, épisodes et collections TV."
-                    value={tvdbKey}
-                    placeholder="Collez votre clé API TVDB…"
-                    guide={PROVIDER_GUIDES.tvdb}
-                    secret
-                    onChange={setTvdbKey}
-                  />
-                  <GuideField
-                    label="MDBList (optionnel)"
-                    description="Croise les notes IMDb, Rotten Tomatoes (critiques et public), Metacritic, Letterboxd, Trakt et TMDB sur une seule fiche."
-                    value={mdblistKey}
-                    placeholder="Collez votre clé API MDBList…"
-                    guide={PROVIDER_GUIDES.mdblist}
-                    secret
-                    onChange={setMdblistKey}
-                  />
+                    <GuideField
+                      label="TVDB (optionnel)"
+                      description="Métadonnées séries, saisons, épisodes et collections TV."
+                      value={tvdbKey}
+                      placeholder="Collez votre clé API TVDB…"
+                      guide={PROVIDER_GUIDES.tvdb}
+                      secret
+                      onChange={setTvdbKey}
+                    />
+                    <GuideField
+                      label="MDBList (optionnel)"
+                      description="Croise les notes IMDb, Rotten Tomatoes (critiques et public), Metacritic, Letterboxd, Trakt et TMDB sur une seule fiche."
+                      value={mdblistKey}
+                      placeholder="Collez votre clé API MDBList…"
+                      guide={PROVIDER_GUIDES.mdblist}
+                      secret
+                      onChange={setMdblistKey}
+                    />
+                  </div>
 
                   <div className="p-4 rounded-2xl bg-gold-500/10 border border-gold-500/20 text-xs text-mist-300 leading-relaxed">
                     <p>
@@ -1516,10 +1793,15 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                       <div className="flex flex-col sm:flex-row sm:justify-end gap-2">
                         <button
                           type="button"
-                          onClick={() => setMissingKeysWarning(null)}
-                          className="w-full sm:w-auto rounded-lg border border-surface-border bg-surface px-4 py-2 text-[11px] font-bold text-mist-200 hover:bg-surface-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
+                          onClick={() => {
+                            setMissingKeysWarning(null);
+                            scrollContainerRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+                          }}
+                          className="w-full sm:w-auto min-h-[40px] rounded-lg border border-surface-border bg-surface px-4 py-2 text-xs font-bold text-mist-200 hover:bg-surface-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
                         >
-                          Saisir ma clé
+                          {missingKeysWarning.debrid && missingKeysWarning.tmdb
+                            ? "Saisir mes clés"
+                            : "Saisir ma clé"}
                         </button>
                         <button
                           type="button"
@@ -1527,7 +1809,7 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                             setMissingKeysWarning(null);
                             setStep((currentStep) => (currentStep + 1) as WizardStep);
                           }}
-                          className="w-full sm:w-auto rounded-lg border border-gold-500/40 bg-gold-500/20 px-4 py-2 text-[11px] font-bold text-gold-200 hover:bg-gold-500/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
+                          className="w-full sm:w-auto min-h-[40px] rounded-lg border border-gold-500/40 bg-gold-500/20 px-4 py-2 text-xs font-bold text-gold-200 hover:bg-gold-500/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
                         >
                           Continuer quand même
                         </button>
@@ -1554,9 +1836,15 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
 
                   <AioMetadataField
                     value={aioMetadataUrl}
-                    onChange={setAioMetadataUrl}
+                    onChange={(nextUrl) => {
+                      setAioMetadataUrl(nextUrl);
+                      setAioPendingWarning(false);
+                    }}
                     password={protectionPassword}
-                    onPasswordChange={setProtectionPassword}
+                    onPasswordChange={(nextPassword) => {
+                      setProtectionPassword(nextPassword);
+                      setAioPendingWarning(false);
+                    }}
                     onGenerate={createAioMetadataConfig}
                   />
 
@@ -1566,64 +1854,31 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                     value={lumioManifestUrl}
                     placeholder="https://mylumio.tv/xxxxxx/manifest.json"
                     guide={PROVIDER_GUIDES.lumio}
-                    onChange={(value) => {
-                      setLumioManifestUrl(value);
-                      lumioCheckSeqRef.current += 1;
-                      setLumioVerificationStatus("idle");
-                      setLumioVerifiedUrl(null);
-                      setLumioVerificationError("");
-                    }}
+                    onChange={setLumioManifestUrl}
                   >
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={verifyLumioManifest}
-                          disabled={lumioVerificationStatus === "checking"}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-[11px] font-bold text-sage-300 bg-sage-500/10 border border-sage-500/30 hover:bg-sage-500/20 disabled:opacity-60 disabled:cursor-wait focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sage-400/70 transition-colors"
-                        >
-                          {lumioVerificationStatus === "checking" && (
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          )}
-                          <span>
-                            {lumioVerificationStatus === "checking"
-                              ? "Vérification…"
-                              : "Vérifier mon lien Lumio"}
-                          </span>
-                        </button>
-                        {lumioVerificationStatus === "verified" && lumioVerifiedUrl && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              navigator.clipboard.writeText(lumioVerifiedUrl).then(() => {
-                                setLumioUrlCopied(true);
-                                setTimeout(() => setLumioUrlCopied(false), 2000);
-                              });
-                            }}
-                            className="px-3.5 py-2 rounded-xl text-[11px] font-bold text-gold-300 bg-gold-500/10 border border-gold-500/30 hover:bg-gold-500/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
-                          >
-                            {lumioUrlCopied ? "Copié !" : "Copier le lien"}
-                          </button>
-                        )}
-                      </div>
-                      {lumioVerificationStatus === "verified" && lumioVerifiedUrl && (
-                        <p role="status" className="text-[11px] text-sage-300 break-all">
-                          Lien Lumio validé : {lumioVerifiedUrl}
-                        </p>
-                      )}
-                      {lumioVerificationStatus === "error" && lumioVerificationError && (
-                        <p role="alert" className="text-[11px] text-red-300 leading-relaxed">
-                          {lumioVerificationError}
-                        </p>
-                      )}
-                    </div>
+                    <ManifestVerifyControl
+                      name="Lumio"
+                      rawUrl={lumioManifestUrl}
+                      resolveUrl={buildLumioUrl}
+                      invalidMessage="Lien invalide : collez l'URL complète de votre manifest Lumio (elle commence par https:// et se termine par /manifest.json)."
+                      allowCopy
+                    />
                   </GuideField>
 
                   <div className="p-4 rounded-2xl bg-surface-elevated/70 border border-surface-border/50 space-y-3">
                     <div>
-                      <label className="text-sm font-bold text-mist-100 flex items-center gap-2">
+                      <label
+                        htmlFor={bingecatFieldId}
+                        className="text-sm font-bold text-mist-100 flex flex-wrap items-center gap-2"
+                      >
                         <Sparkles className="w-4 h-4 text-gold-400" />
                         <span>Bingecat (facultatif)</span>
+                        {validBingecatUrl && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-sage-500/35 bg-sage-500/15 px-2 py-0.5 text-[11px] font-semibold text-sage-300">
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>Lien saisi</span>
+                          </span>
+                        )}
                       </label>
                       <p className="text-xs text-mist-400 mt-1 leading-relaxed">
                         Remplit les rangées « Pour vous » (recommandations,
@@ -1634,6 +1889,7 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                       </p>
                     </div>
                     <input
+                      id={bingecatFieldId}
                       type="text"
                       name="bingecat-manifest"
                       autoComplete="off"
@@ -1645,23 +1901,31 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                       aria-label="Lien de manifest Bingecat"
                       className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm placeholder-mist-500 focus:border-gold-500 focus:outline-hidden"
                     />
-                    <a
-                      href="https://bingecat.com/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-gold-300 hover:text-gold-200"
-                    >
-                      <ExternalLink className="w-3 h-3" />
-                      <span>Ouvrir Bingecat</span>
-                    </a>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <a
+                        href="https://bingecat.com/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-gold-300 hover:text-gold-200"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Ouvrir Bingecat</span>
+                      </a>
+                    </div>
+                    <ManifestVerifyControl
+                      name="Bingecat"
+                      rawUrl={bingecatManifestUrl}
+                      resolveUrl={normaliseBingecatManifestUrl}
+                      invalidMessage="Lien invalide : collez le lien de manifest Bingecat (https://bingecat.com/stremio/…/manifest.json)."
+                    />
                   </div>
 
                   <div className="p-4 rounded-2xl bg-surface-elevated/70 border border-surface-border/50 space-y-3">
                     <div>
-                      <label className="text-sm font-bold text-mist-100 flex items-center gap-2">
+                      <div className="text-sm font-bold text-mist-100 flex items-center gap-2">
                         <Sparkles className="w-4 h-4 text-gold-400" />
                         <span>Addons français complémentaires</span>
-                      </label>
+                      </div>
                       <p className="text-xs text-mist-400 mt-1 leading-relaxed">
                         Les addons francophones de la communauté StremioFR, en
                         plus de Torrentio et Comet. Tous lisent les clés saisies
@@ -1678,8 +1942,9 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                         checked={includeLoostream}
                         onChange={setIncludeLoostream}
                         blockedReason={
-                          hasTmdbKey ? undefined : "Clé TMDB requise : saisissez-la à l'étape 2."
+                          hasTmdbKey ? undefined : "Clé TMDB requise à l'étape 2."
                         }
+                        onGoToKeys={hasTmdbKey ? undefined : () => setStep(2)}
                       />
                       <AddonToggle
                         name="UwU-FR"
@@ -1691,10 +1956,11 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                             ? undefined
                             : "Clés TorBox ou AllDebrid, et clé TMDB, requises à l'étape 2."
                         }
+                        onGoToKeys={canUseUwuFr && hasTmdbKey ? undefined : () => setStep(2)}
                       />
                     </div>
 
-                    <p className="text-[11px] text-mist-500 leading-relaxed">
+                    <p className="text-xs text-mist-400 leading-relaxed">
                       Loostream affiche « {profileName.trim() || "FOCALE"} » (le nom
                       de votre profil Nuvio) comme pseudo : changez ce nom à
                       l&apos;étape 1 pour le modifier. Torrentio est déjà installé
@@ -1709,7 +1975,58 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                     placeholder="https://streamfusion.stremio-epsilon.ca/xxxxxx/manifest.json"
                     guide={PROVIDER_GUIDES.streamfusion}
                     onChange={setStreamFusionManifestUrl}
-                  />
+                  >
+                    <ManifestVerifyControl
+                      name="StreamFusion"
+                      rawUrl={streamFusionManifestUrl}
+                      resolveUrl={buildStreamFusionUrl}
+                      invalidMessage="Lien invalide : collez l'URL complète du manifest StreamFusion (commence par https:// et se termine par /manifest.json)."
+                    />
+                  </GuideField>
+
+                  {aioPendingWarning && (
+                    <div
+                      role="alert"
+                      className="p-4 rounded-2xl bg-gold-500/10 border border-gold-500/50 space-y-3"
+                    >
+                      <div className="flex items-start gap-2.5">
+                        <AlertCircle className="w-4 h-4 text-gold-400 shrink-0 mt-0.5" />
+                        <div className="text-xs text-mist-200 leading-relaxed space-y-1">
+                          <p className="font-bold text-mist-100">
+                            Votre configuration AIO Metadata n&apos;est pas encore créée.
+                          </p>
+                          <p>
+                            Vous avez saisi un mot de passe de protection, mais vous
+                            n&apos;avez pas encore cliqué sur « Créer ma configuration AIO
+                            Metadata » en haut de cette étape. Sans cela, l&apos;instance
+                            publique sera installée sans vos clés ni vos classements France.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex flex-col sm:flex-row sm:justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAioPendingWarning(false);
+                            scrollContainerRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+                          }}
+                          className="w-full sm:w-auto min-h-[40px] rounded-lg border border-surface-border bg-surface px-4 py-2 text-xs font-bold text-mist-200 hover:bg-surface-hover transition-colors"
+                        >
+                          Remonter la créer
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAioPendingWarning(false);
+                            setStep(4);
+                          }}
+                          className="w-full sm:w-auto min-h-[40px] rounded-lg border border-gold-500/40 bg-gold-500/20 px-4 py-2 text-xs font-bold text-gold-200 hover:bg-gold-500/30 transition-colors"
+                        >
+                          Continuer sans AIO Metadata personnalisé
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </section>
               )}
 
@@ -1731,9 +2048,9 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                       Ce qui sera envoyé :
                     </strong>
                     <div>
-                      • <span className="text-mist-300">Profil créé</span> :{" "}
-                      « {profileName.trim() || "FOCALE"} », réutilisé s&apos;il
-                      existe déjà. Vos clés TMDB et MDBList y sont reprises de
+                      • <span className="text-mist-300">Profil Nuvio</span> :{" "}
+                      « {profileName.trim() || "FOCALE"} » (créé s&apos;il n&apos;existe
+                      pas, réutilisé sinon). Vos clés TMDB et MDBList y sont reprises de
                       l&apos;étape 2, ainsi que votre clé de débrideur (TorBox,
                       Real-Debrid ou Premiumize) si vous en avez une : Nuvio
                       Desktop en a besoin.
@@ -1756,9 +2073,11 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                     </div>
                     <div>
                       • <span className="text-mist-300">AIO Metadata</span> :{" "}
-                      {aioMetadataUrl.trim()
-                        ? "votre configuration (créée par l'assistant)"
-                        : "instance publique, sans vos clés ni vos catalogues"}
+                      {validAioUrl
+                        ? "votre configuration personnalisée"
+                        : aioMetadataUrl.trim()
+                          ? "lien incomplet (doit se terminer par /manifest.json) : l'instance publique sera utilisée"
+                          : "instance publique, sans vos clés ni vos catalogues"}
                       .
                     </div>
                     <div>
@@ -1770,15 +2089,29 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                           : "non installé (aucun lien fourni)"}
                       .
                     </div>
+                    {bingecatManifestUrl.trim() && (
+                      <div>
+                        • <span className="text-mist-300">Bingecat</span> :{" "}
+                        {validBingecatUrl
+                          ? "votre lien (remplit les rangées « Pour vous »)"
+                          : "lien invalide (ignoré)"}
+                        .
+                      </div>
+                    )}
                     <div>
                       • <span className="text-mist-300">Addons français</span> :{" "}
-                      {frenchAddons.length > 0
-                        ? `${formatFrenchList(frenchAddons)} : configurés automatiquement${
-                            validStreamFusionUrl
-                              ? ", sauf StreamFusion (votre lien)"
-                              : ""
-                          }`
-                        : "aucun addon complémentaire sélectionné"}
+                      {autoFrenchAddons.length > 0 || validStreamFusionUrl
+                        ? [
+                            autoFrenchAddons.length > 0
+                              ? `${formatFrenchList(autoFrenchAddons)} (configuré${autoFrenchAddons.length > 1 ? "s" : ""} automatiquement)`
+                              : "",
+                            validStreamFusionUrl ? "StreamFusion (votre lien)" : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" + ")
+                        : streamFusionManifestUrl.trim()
+                          ? "lien StreamFusion incomplet (doit se terminer par /manifest.json)"
+                          : "aucun addon complémentaire sélectionné"}
                       .
                     </div>
                     <div>
@@ -1786,15 +2119,15 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                       {selectedDebridNames
                         ? `${selectedDebridNames} : ${
                             selectedDebridNames.includes(" et ") ? "clés placées" : "clé placée"
-                          } dans Torrentio, Comet et vos addons français`
+                          } dans Torrentio, Comet et vos addons compatibles`
                         : "aucune clé fournie : Torrentio et Comet seront installés sans débrideur"}
                       .
                     </div>
                     <div>
-                      • <span className="text-mist-300">Addons</span> : Cinemeta,
+                      • <span className="text-mist-300">Addons de base</span> : Cinemeta,
                       OpenSubtitles v3, SubSense (sous-titres français),
-                      AIO Metadata, Torrentio et Comet, réglés sur votre
-                      débrideur
+                      AIO Metadata, Torrentio et Comet
+                      {selectedDebridNames ? " (avec votre débrideur)" : " (sans débrideur)"}
                       {frenchAddons.length > 0
                         ? `, plus ${formatFrenchList(frenchAddons)}.`
                         : "."}
@@ -1958,7 +2291,7 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
               <button
                 type="button"
                 onClick={onClose}
-                className="px-8 py-3 rounded-xl font-bold text-mist-100 bg-gold-600 hover:bg-gold-500 shadow-glow transition-all"
+                className="min-h-[44px] px-8 py-3 rounded-xl font-bold text-ink bg-gold-400 hover:bg-gold-300 shadow-glow transition-all"
               >
                 Fermer
               </button>
