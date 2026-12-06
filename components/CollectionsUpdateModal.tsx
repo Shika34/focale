@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
   ExternalLink,
+  Eye,
+  EyeOff,
   Info,
   Loader2,
   Lock,
@@ -17,6 +19,7 @@ import {
 import { getStats } from "@/lib/nuvio-data";
 import {
   NuvioApi,
+  type NuvioProfile,
   validateNuvioCredentials,
   type NuvioAddonInstall,
 } from "@/lib/nuvio-api";
@@ -149,9 +152,27 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
   const [aioNotice, setAioNotice] = useState<{ ok: boolean; text: string } | null>(null);
   /** Garde synchrone : un double clic ne doit pas lancer deux envois. */
   const sendingRef = useRef(false);
+  const [showPassword, setShowPassword] = useState(false);
+  /** Session et profils déjà chargés pour les identifiants saisis. */
+  const [loadedSession, setLoadedSession] = useState<{
+    email: string;
+    password: string;
+    token: string;
+    profiles: NuvioProfile[];
+  } | null>(null);
+  const [loadingProfiles, setLoadingProfiles] = useState(false);
+  const profilesFetchSeqRef = useRef(0);
+  const profileNameRef = useRef(profileName);
+  useEffect(() => {
+    profileNameRef.current = profileName;
+  }, [profileName]);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const successTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const emailFieldId = useId();
+  const passwordFieldId = useId();
+  const profileFieldId = useId();
 
   // Focus initial à l'ouverture, restauration du focus à la fermeture et nettoyage du timer.
   useEffect(() => {
@@ -167,10 +188,15 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
     };
   }, []);
 
-  // Fermeture au clavier (Échap) et blocage du défilement de la page derrière.
+  // Remonte le défilement interne en haut à chaque changement d'écran.
+  useEffect(() => {
+    scrollContainerRef.current?.scrollTo({ top: 0 });
+  }, [viewState]);
+
+  // Fermeture au clavier (Échap, bloquée pendant l'envoi) et blocage du scroll arrière-plan.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && viewState !== "updating") onClose();
     };
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -180,7 +206,63 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
       document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = previousOverflow;
     };
-  }, [onClose]);
+  }, [onClose, viewState]);
+
+  const currentSession =
+    loadedSession && loadedSession.email === email.trim() && loadedSession.password === password
+      ? loadedSession
+      : null;
+
+  // Dès qu'un email valide et un mot de passe (6+ car.) sont saisis, charge les
+  // profils existants en lecture seule (`login`) pour éviter d'avoir à taper le
+  // nom du profil de mémoire.
+  useEffect(() => {
+    if (viewState !== "form") return;
+    const cleanEmail = email.trim();
+    if (validateNuvioCredentials(cleanEmail, password) !== null) return;
+    if (
+      loadedSession &&
+      loadedSession.email === cleanEmail &&
+      loadedSession.password === password
+    ) {
+      return;
+    }
+
+    const seq = ++profilesFetchSeqRef.current;
+    const timer = setTimeout(async () => {
+      setLoadingProfiles(true);
+      try {
+        const auth = await NuvioApi.login(cleanEmail, password);
+        if (profilesFetchSeqRef.current !== seq) return;
+        const profiles = await NuvioApi.getProfiles(auth.token).catch(() => [] as NuvioProfile[]);
+        if (profilesFetchSeqRef.current !== seq) return;
+
+        setLoadedSession({ email: cleanEmail, password, token: auth.token, profiles });
+        setErrorMessage("");
+
+        if (profiles.length > 0) {
+          const wanted = (profileNameRef.current.trim() || "FOCALE").toLowerCase();
+          const matching = profiles.find((p) => p.name.trim().toLowerCase() === wanted);
+          setProfileName(matching ? matching.name : profiles[0].name);
+        }
+      } catch {
+        // Identifiants incomplets ou erronés : l'erreur complète s'affichera au
+        // clic sur « Vérifier mon profil ».
+      } finally {
+        if (profilesFetchSeqRef.current === seq) {
+          setLoadingProfiles(false);
+        }
+      }
+    }, 650);
+
+    return () => {
+      clearTimeout(timer);
+      if (profilesFetchSeqRef.current === seq) {
+        profilesFetchSeqRef.current += 1;
+        setLoadingProfiles(false);
+      }
+    };
+  }, [email, password, viewState, loadedSession]);
 
   const selectedIds = missingAddons
     .filter((addon) => selected[addon.id])
@@ -230,12 +312,15 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
       });
 
       // `login` plutôt que `autoAuth` : cette fenêtre ne doit jamais créer de
-      // compte par erreur quand l'email est mal saisi.
-      let token = "";
-      try {
-        token = (await NuvioApi.login(email.trim(), password)).token;
-      } catch (authErr) {
-        throw new Error(signInErrorMessage(authErr));
+      // compte par erreur quand l'email est mal saisi. Si les profils ont déjà
+      // été chargés pour ces identifiants, on réutilise directement la session.
+      let token = currentSession?.token ?? "";
+      if (!token) {
+        try {
+          token = (await NuvioApi.login(email.trim(), password)).token;
+        } catch (authErr) {
+          throw new Error(signInErrorMessage(authErr));
+        }
       }
 
       setProgressState({
@@ -244,7 +329,10 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
         details: `Profil visé : « ${wantedName} ».`,
       });
 
-      const profiles = await NuvioApi.getProfiles(token);
+      const profiles = currentSession?.profiles ?? (await NuvioApi.getProfiles(token));
+      if (!currentSession) {
+        setLoadedSession({ email: email.trim(), password, token, profiles });
+      }
       const targetProfile = findProfileByName(profiles, wantedName);
       if (!targetProfile) {
         throw new Error(profileNotFoundMessage(wantedName, profiles));
@@ -577,8 +665,22 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
     }
   };
 
+  const handleFormEnter = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      void handleCheck();
+    }
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in">
+    <div
+      onClick={(event) => {
+        if (event.target === event.currentTarget && viewState !== "updating") {
+          onClose();
+        }
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in"
+    >
       <div
         role="dialog"
         aria-modal="true"
@@ -600,17 +702,19 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
               </p>
             </div>
           </div>
-          <button
-            ref={closeButtonRef}
-            onClick={onClose}
-            className="p-2 rounded-xl text-mist-400 hover:text-mist-100 hover:bg-surface-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
-            aria-label="Fermer la mise à jour des collections et addons"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          {viewState !== "updating" && (
+            <button
+              ref={closeButtonRef}
+              onClick={onClose}
+              className="flex h-11 w-11 items-center justify-center rounded-xl text-mist-400 hover:text-mist-100 hover:bg-surface-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
+              aria-label="Fermer la mise à jour des collections et addons"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
         </div>
 
-        <div className="p-5 sm:p-7 overflow-y-auto flex-1 space-y-6">
+        <div ref={scrollContainerRef} className="p-5 sm:p-7 overflow-y-auto flex-1 space-y-6">
           {viewState === "form" && (
             <div className="space-y-6 animate-in fade-in">
               {errorMessage && (
@@ -622,20 +726,23 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
 
               <p className="text-sm leading-relaxed text-mist-300">
                 Vous avez déjà configuré votre profil avec Focale ? Saisissez vos
-                identifiants Nuvio et le nom du profil : ses{" "}
+                identifiants Nuvio puis choisissez le profil à actualiser : ses{" "}
                 {stats.totalCollections} collections francophones sont remplacées
-                par celles du site, et vous choisissez ensuite les addons du pack
-                qu&apos;il lui manque.
+                par celles du site, et les addons du pack sont mis au propre.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-mist-100 flex items-center gap-1.5">
+                  <label
+                    htmlFor={emailFieldId}
+                    className="text-xs font-bold text-mist-100 flex items-center gap-1.5"
+                  >
                     <Mail className="w-3.5 h-3.5 text-gold-400" />
                     <span>Email Nuvio</span>
                   </label>
                   <input
                     ref={emailInputRef}
+                    id={emailFieldId}
                     type="email"
                     required
                     name="focale-nuvio-email"
@@ -644,49 +751,149 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
                     placeholder="votre-email@exemple.com"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    onKeyDown={handleFormEnter}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm focus:border-gold-500 focus:outline-hidden"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-mist-100 flex items-center gap-1.5">
+                  <label
+                    htmlFor={passwordFieldId}
+                    className="text-xs font-bold text-mist-100 flex items-center gap-1.5"
+                  >
                     <Lock className="w-3.5 h-3.5 text-gold-400" />
                     <span>Mot de passe</span>
                   </label>
-                  <input
-                    type="password"
-                    required
-                    name="focale-nuvio-password"
-                    autoComplete="current-password"
-                    placeholder="Votre mot de passe"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm focus:border-gold-500 focus:outline-hidden"
-                  />
+                  <div className="relative">
+                    <input
+                      id={passwordFieldId}
+                      type={showPassword ? "text" : "password"}
+                      required
+                      name="focale-nuvio-password"
+                      autoComplete="current-password"
+                      placeholder="Votre mot de passe"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      onKeyDown={handleFormEnter}
+                      className="w-full pl-3.5 pr-11 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm focus:border-gold-500 focus:outline-hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((current) => !current)}
+                      aria-label={
+                        showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"
+                      }
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-lg text-mist-400 hover:text-mist-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-mist-100 flex items-center gap-1.5">
-                  <UserPlus className="w-3.5 h-3.5 text-gold-400" />
-                  <span>Nom du profil à mettre à jour</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  name="focale-nuvio-profile"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={profileName}
-                  onChange={(e) => setProfileName(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm focus:border-gold-500 focus:outline-hidden"
-                />
-                <p className="text-xs text-mist-400 leading-relaxed">
-                  Le nom du profil dans Nuvio, tel qu&apos;il s&apos;affiche dans
-                  l&apos;application : « FOCALE » si vous ne l&apos;avez pas changé.
-                  Un nom inconnu est refusé, aucun profil n&apos;est créé ici.
+              {loadingProfiles && (
+                <p
+                  role="status"
+                  className="flex items-center gap-2 text-xs text-mist-400 leading-relaxed"
+                >
+                  <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin text-gold-400" />
+                  <span>Recherche des profils de ce compte Nuvio…</span>
                 </p>
-              </div>
+              )}
+
+              {!loadingProfiles && currentSession && currentSession.profiles.length > 0 && (
+                <p className="flex items-start gap-2 text-xs text-sage-400 leading-relaxed">
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  <span>
+                    Compte Nuvio connecté : {currentSession.profiles.length} profil
+                    {currentSession.profiles.length > 1 ? "s" : ""} trouvé
+                    {currentSession.profiles.length > 1 ? "s" : ""}. Sélectionnez celui à
+                    mettre à jour ci-dessous.
+                  </span>
+                </p>
+              )}
+
+              {currentSession && currentSession.profiles.length > 0 ? (
+                <div className="p-4 rounded-2xl bg-surface-elevated/70 border border-surface-border/50 space-y-3">
+                  <div>
+                    <span className="text-sm font-bold text-mist-100 flex items-center gap-2">
+                      <UserPlus className="w-4 h-4 text-gold-400" />
+                      <span>Profil à mettre à jour</span>
+                    </span>
+                    <p className="text-xs text-mist-400 mt-1 leading-relaxed">
+                      Aucun profil n&apos;est créé ici : choisissez l&apos;un des profils de
+                      votre compte.
+                    </p>
+                  </div>
+
+                  <div
+                    role="radiogroup"
+                    aria-label="Choix du profil Nuvio à mettre à jour"
+                    className="grid grid-cols-1 sm:grid-cols-2 gap-2"
+                  >
+                    {currentSession.profiles.map((profile) => {
+                      const isSelected =
+                        profileName.trim().toLowerCase() === profile.name.trim().toLowerCase();
+                      return (
+                        <button
+                          key={profile.profile_index}
+                          type="button"
+                          role="radio"
+                          aria-checked={isSelected}
+                          onClick={() => {
+                            setProfileName(profile.name);
+                            setErrorMessage("");
+                          }}
+                          className={`min-h-[44px] flex items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 ${
+                            isSelected
+                              ? "border-gold-400 bg-gold-500/15 text-mist-100"
+                              : "border-surface-border bg-surface/70 text-mist-300 hover:border-gold-500/40 hover:text-mist-100"
+                          }`}
+                        >
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className="h-3 w-3 rounded-full shrink-0 border border-white/15"
+                              style={{
+                                backgroundColor: profile.avatar_color_hex || "#E0B357",
+                              }}
+                            />
+                            <span className="text-sm font-semibold truncate">{profile.name}</span>
+                          </span>
+                          {isSelected && (
+                            <CheckCircle2 className="w-4 h-4 text-gold-400 shrink-0" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor={profileFieldId}
+                    className="text-xs font-bold text-mist-100 flex items-center gap-1.5"
+                  >
+                    <UserPlus className="w-3.5 h-3.5 text-gold-400" />
+                    <span>Nom du profil à mettre à jour</span>
+                  </label>
+                  <input
+                    id={profileFieldId}
+                    type="text"
+                    required
+                    name="focale-nuvio-profile"
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={profileName}
+                    onChange={(e) => setProfileName(e.target.value)}
+                    onKeyDown={handleFormEnter}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm focus:border-gold-500 focus:outline-hidden"
+                  />
+                  <p className="text-xs text-mist-400 leading-relaxed">
+                    Vos profils s&apos;affichent automatiquement dès que vos identifiants sont
+                    saisis. Par défaut : « FOCALE ». Aucun profil n&apos;est créé ici.
+                  </p>
+                </div>
+              )}
 
               <div className="bg-gold-950/25 border border-gold-500/30 rounded-2xl p-4 flex items-start gap-3">
                 <Lock className="w-4 h-4 text-sage-400 shrink-0 mt-0.5" />
