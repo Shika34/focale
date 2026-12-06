@@ -145,14 +145,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="mx-auto mb-20 max-w-6xl px-5 sm:px-8">
-        <TorboxPromoBanner />
-      </section>
-
-      <section className="mx-auto mb-20 max-w-6xl px-5 sm:px-8">
-        <AlldebridPromoBanner />
-      </section>
-
       <section className="mx-auto max-w-6xl px-5 pb-20 sm:px-8">
         <div className="flex flex-wrap items-end justify-between gap-5">
           <div>
@@ -196,6 +188,14 @@ export default function HomePage() {
           </Link>{" "}
           détaille l&apos;installation et la connexion écran par écran.
         </p>
+      </section>
+
+      <section className="mx-auto mb-20 max-w-6xl px-5 sm:px-8">
+        <TorboxPromoBanner />
+      </section>
+
+      <section className="mx-auto mb-20 max-w-6xl px-5 sm:px-8">
+        <AlldebridPromoBanner />
       </section>
 
       <section className="mx-auto max-w-6xl px-5 pb-20 sm:px-8">

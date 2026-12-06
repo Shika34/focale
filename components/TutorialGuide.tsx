@@ -238,14 +238,36 @@ export function TutorialGuide() {
           </button>
           <a
             href="#torbox"
-            className="inline-flex items-center gap-2 rounded-lg border border-line px-5 py-3 text-sm text-mist-200 transition-colors hover:border-mist-600 hover:text-mist-100"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-line px-5 py-3 text-sm text-mist-200 transition-colors hover:border-mist-600 hover:text-mist-100"
           >
             Commencer par TorBox
           </a>
         </div>
       </header>
 
-      <div className="mt-16 space-y-14">
+      <nav
+        aria-label="Sommaire des tutoriels"
+        className="mt-10 rounded-card border border-line bg-ink-800/70 p-5"
+      >
+        <p className="eyebrow">Aller directement à un tutoriel</p>
+        <ol className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {TUTORIALS.map(({ key, label }, index) => (
+            <li key={key}>
+              <a
+                href={`#${key}`}
+                className="flex min-h-[44px] items-center gap-2.5 rounded-lg border border-line/60 bg-ink-900/50 px-3 py-2 text-sm text-mist-300 transition-colors hover:border-gold-500/40 hover:text-mist-100"
+              >
+                <span className="font-mono text-xs text-gold-400">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <span className="truncate">{label}</span>
+              </a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      <div className="mt-14 space-y-14">
         {TUTORIALS.map(({ key, label, guide }, index) => (
           <section key={key} id={key} className="scroll-mt-24">
             <div className="flex items-baseline gap-4">
@@ -293,29 +315,31 @@ export function TutorialGuide() {
               </div>
             ) : null}
 
-            <p className="mt-6 border-l-2 border-gold-700/60 pl-4 text-sm leading-relaxed text-mist-400">
-              {guide.note}
-            </p>
+            {key !== "alldebrid" ? (
+              <p className="mt-6 border-l-2 border-gold-700/60 pl-4 text-sm leading-relaxed text-mist-400">
+                {guide.note}
+              </p>
+            ) : null}
 
             <div className="mt-5 flex flex-wrap gap-3">
               <a
                 href={guide.signupUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-gold-300 hover:text-gold-200"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-gold-500/35 bg-gold-500/10 px-4 py-2.5 text-sm font-medium text-gold-300 transition-colors hover:border-gold-400/60 hover:text-gold-200"
               >
                 {guide.signupLabel}
-                <ArrowUpRight className="h-3.5 w-3.5" />
+                <ArrowUpRight className="h-4 w-4 shrink-0" />
               </a>
               {guide.keyUrl !== guide.signupUrl ? (
                 <a
                   href={guide.keyUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-sm text-mist-400 hover:text-mist-200"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-line px-4 py-2.5 text-sm text-mist-300 transition-colors hover:border-mist-600 hover:text-mist-100"
                 >
                   {guide.keyLabel}
-                  <ArrowUpRight className="h-3.5 w-3.5" />
+                  <ArrowUpRight className="h-4 w-4 shrink-0" />
                 </a>
               ) : null}
             </div>

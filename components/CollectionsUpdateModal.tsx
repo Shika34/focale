@@ -15,7 +15,11 @@ import {
   X,
 } from "lucide-react";
 import { getStats } from "@/lib/nuvio-data";
-import { NuvioApi, type NuvioAddonInstall } from "@/lib/nuvio-api";
+import {
+  NuvioApi,
+  validateNuvioCredentials,
+  type NuvioAddonInstall,
+} from "@/lib/nuvio-api";
 import { buildProvidedManifestUrl, debridUsableBy } from "@/lib/manifest-urls";
 import {
   attachBingecatRows,
@@ -204,8 +208,9 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
 
   /** Étape 1 : identifiants vérifiés, profil trouvé, addons déjà en place lus. */
   const handleCheck = async () => {
-    if (!email.trim() || !password.trim()) {
-      setErrorMessage("Veuillez renseigner votre email et votre mot de passe Nuvio.");
+    const credentialsIssue = validateNuvioCredentials(email, password);
+    if (credentialsIssue) {
+      setErrorMessage(credentialsIssue);
       return;
     }
 
@@ -578,7 +583,7 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="mise-a-jour-collections-titre"
-        className="max-h-[92vh] w-full max-w-xl overflow-hidden rounded-card border border-line bg-ink-800 shadow-panel flex flex-col"
+        className="max-h-[92dvh] w-full max-w-xl overflow-hidden rounded-card border border-line bg-ink-800 shadow-panel flex flex-col"
       >
         <div className="p-5 sm:p-6 border-b border-surface-border flex items-center justify-between">
           <div className="flex items-center gap-3">

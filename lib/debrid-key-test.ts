@@ -154,7 +154,7 @@ export async function checkAlldebridKey(apiKey: string): Promise<DebridKeyCheck>
   if (!user || !user.isPremium) {
     return {
       status: "notice",
-      message: `Clé AllDebrid valide${who}, mais aucun abonnement actif : Torrentio, Comet et Lumio ne pourront rien débriter. Activez une offre sur alldebrid.fr, puis relancez ce test.`,
+      message: `Clé AllDebrid valide${who}, mais aucun abonnement actif : Torrentio, Comet et Lumio ne pourront rien débrider. Activez une offre sur alldebrid.fr, puis relancez ce test.`,
     };
   }
 
@@ -229,11 +229,11 @@ export async function checkPremiumizeKey(apiKey: string): Promise<DebridKeyCheck
   const premiumUntil = readPremiumUntil(body.premium_until);
 
   // `premium_until` vaut `null` sur un compte gratuit : même distinction que
-  // pour AllDebrid, un compte sans abonnement ne peut rien débriter.
+  // pour AllDebrid, un compte sans abonnement ne peut rien débrider.
   if (premiumUntil === 0) {
     return {
       status: "notice",
-      message: `Clé Premiumize valide${who}, mais aucun abonnement actif : Torrentio et Comet ne pourront rien débriter. Activez une offre sur premiumize.me, puis relancez ce test.`,
+      message: `Clé Premiumize valide${who}, mais aucun abonnement actif : Torrentio et Comet ne pourront rien débrider. Activez une offre sur premiumize.me, puis relancez ce test.`,
     };
   }
 

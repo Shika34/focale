@@ -57,7 +57,7 @@ export default function RootLayout({
       <body className="bg-background text-mist-100 min-h-screen flex flex-col font-sans antialiased">
         <div className="film-texture" />
         <Navbar />
-        <main className="flex-1 relative z-10">{children}</main>
+        <main className="flex-1 relative">{children}</main>
         <Footer />
         <Analytics />
       </body>

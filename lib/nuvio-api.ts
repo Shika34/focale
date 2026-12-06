@@ -262,10 +262,29 @@ function settingsBlobValue(rows: unknown): unknown {
 }
 
 /**
+ * Validation côté navigateur des identifiants Nuvio avant tout appel réseau :
+ * évite deux requêtes inutiles vers Supabase et empêche l'affichage d'erreurs
+ * brutes en anglais pour un email mal formé ou un mot de passe trop court.
+ */
+export function validateNuvioCredentials(email: string, password: string): string | null {
+  const cleanEmail = email.trim();
+  if (!cleanEmail || !password.trim()) {
+    return "Veuillez renseigner votre email et votre mot de passe Nuvio.";
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return "Veuillez saisir une adresse email valide (par exemple nom@exemple.com).";
+  }
+  if (password.length < 6) {
+    return "Le mot de passe Nuvio doit contenir au moins 6 caractères.";
+  }
+  return null;
+}
+
+/**
  * Message d'erreur d'authentification utilisable tel quel à l'écran : les
  * erreurs techniques renvoyées par Supabase (« Failed to fetch », « Invalid
- * login credentials ») sont traduites, les messages déjà rédigés sont rendus
- * inchangés.
+ * login credentials », « Password should be at least 6 characters. »…) sont
+ * traduites, les messages déjà rédigés sont rendus inchangés.
  */
 export function authErrorMessage(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
@@ -275,6 +294,26 @@ export function authErrorMessage(err: unknown): string {
   }
   if (lower.includes("invalid login credentials") || lower.includes("invalid credentials")) {
     return "Email ou mot de passe Nuvio refusé. Vérifiez votre saisie, puis réessayez.";
+  }
+  if (lower.includes("password should be at least") || lower.includes("weak_password")) {
+    return "Le mot de passe Nuvio doit contenir au moins 6 caractères.";
+  }
+  if (
+    lower.includes("unable to validate email") ||
+    lower.includes("invalid email") ||
+    lower.includes("invalid format")
+  ) {
+    return "Veuillez saisir une adresse email valide (par exemple nom@exemple.com).";
+  }
+  if (lower.includes("email not confirmed")) {
+    return "Votre compte Nuvio attend une confirmation par email. Ouvrez l'email reçu de Nuvio, puis réessayez.";
+  }
+  if (
+    lower.includes("rate limit") ||
+    lower.includes("too many requests") ||
+    lower.includes("for security purposes")
+  ) {
+    return "Trop de tentatives en peu de temps. Patientez une minute, puis réessayez.";
   }
   return raw;
 }
