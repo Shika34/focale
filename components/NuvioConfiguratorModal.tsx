@@ -44,6 +44,7 @@ import {
 } from "@/lib/debrid-key-test";
 import { PROVIDER_GUIDES, type ProviderGuide } from "@/lib/provider-guides";
 import { preflightManifests } from "@/lib/manifest-preflight";
+import { addonHost, FOCALE_ADDONS, RETIRED_ADDONS } from "@/lib/focale-addons";
 import type { AddonsSnapshot } from "@/lib/addons-backup";
 import { AddonsUndoPanel } from "@/components/AddonsUndoPanel";
 
@@ -1010,7 +1011,15 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
         );
       }
 
-      await NuvioApi.installAddons(authRes.token, targetProfile.profile_index, preflight.ready);
+      const managedHosts = new Set(
+        FOCALE_ADDONS.map((addon) => addon.host).filter((host): host is string => Boolean(host)),
+      );
+      const replacedHosts = preflight.ready
+        .map((addon) => addonHost(addon.url))
+        .filter((host) => managedHosts.has(host));
+      await NuvioApi.installAddons(authRes.token, targetProfile.profile_index, preflight.ready, {
+        removeHosts: [...RETIRED_ADDONS.map((addon) => addon.host), ...replacedHosts],
+      });
 
       const noticeParts: string[] = [];
 

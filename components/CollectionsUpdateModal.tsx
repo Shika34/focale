@@ -42,8 +42,12 @@ import {
 import {
   addonsNeedingManifestUrl,
   ASSISTANT_ONLY_ADDONS,
+  type AddonUpgrade,
+  findRetiredAddons,
+  findUpgradableAddons,
   type FocaleAddon,
   neededKeys,
+  type RetiredAddon,
   splitFocaleAddons,
   storedDebridKey,
   storedTmdbKey,
@@ -104,6 +108,8 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
   const [target, setTarget] = useState<UpdateTarget | null>(null);
   const [installedAddons, setInstalledAddons] = useState<FocaleAddon[]>([]);
   const [missingAddons, setMissingAddons] = useState<FocaleAddon[]>([]);
+  const [retiredAddons, setRetiredAddons] = useState<RetiredAddon[]>([]);
+  const [upgradableAddons, setUpgradableAddons] = useState<AddonUpgrade[]>([]);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   /** Liens de manifest saisis pour Lumio, StreamFusion et Bingecat. */
   const [manifestUrls, setManifestUrls] = useState<Record<string, string>>({});
@@ -119,7 +125,9 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
   const [debridKey, setDebridKey] = useState("");
   const [tmdbKey, setTmdbKey] = useState("");
   const [installedNames, setInstalledNames] = useState<string[]>([]);
-  /** Addons cochés dont le manifest n'a pas répondu : installés nulle part. */
+  const [upgradedNames, setUpgradedNames] = useState<string[]>([]);
+  const [removedNames, setRemovedNames] = useState<string[]>([]);
+  /** Addons cochés ou actualisés dont le manifest n'a pas répondu : installés nulle part. */
   const [skippedNames, setSkippedNames] = useState<string[]>([]);
   /**
    * Addons d'avant la mise à jour, avec la session qui permet de les remettre
@@ -257,6 +265,8 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
       });
       setInstalledAddons(installed);
       setMissingAddons(missing);
+      setRetiredAddons(findRetiredAddons(addons));
+      setUpgradableAddons(findUpgradableAddons(addons));
       setAioUuid(aioConfigUuid(addons));
       setAioPassword("");
       setAioNotice(null);
@@ -409,6 +419,8 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
     setErrorMessage("");
     setViewState("updating");
     setSkippedNames([]);
+    setUpgradedNames([]);
+    setRemovedNames([]);
     setUndoState(null);
 
     try {
@@ -453,37 +465,73 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
       await NuvioApi.pushCollections(target.token, target.profileIndex, collectionsToPush);
 
       let installedNow: string[] = [];
-      if (selectedIds.length > 0) {
+      let upgradedNow: string[] = [];
+      let removedNow: string[] = [];
+      const hasAddonMaintenance = retiredAddons.length > 0 || upgradableAddons.length > 0;
+
+      if (selectedIds.length > 0 || hasAddonMaintenance) {
         setProgressState({
-          step: "Installation des addons cochés",
+          step: "Mise à jour des addons",
           percent: 80,
-          details: `${selectedIds.length} addon${selectedIds.length > 1 ? "s" : ""} en cours d'installation…`,
+          details:
+            selectedIds.length > 0
+              ? "Installation des addons cochés et nettoyage automatique du profil…"
+              : "Nettoyage et mise à jour automatique des addons du profil…",
         });
 
         // `buildAddonsList` produit tout le pack : on ne garde que les addons
-        // cochés qui manquaient. `installAddons` fusionne et conserve les addons
-        // déjà présents dans le profil, y compris ceux de l'utilisateur.
-        const addons = NuvioApi.buildAddonsList(keysForBuild, {
-          profileName: target.profileName,
-          loostream: selectedIds.includes("loostream"),
-          uwuFr: selectedIds.includes("uwu-fr"),
-          lumioManifestUrl: manifestUrls.lumio,
-          streamFusionManifestUrl: manifestUrls.streamfusion,
-          bingecatManifestUrl: manifestUrls.bingecat,
-        }).filter((addon: NuvioAddonInstall) =>
-          missingAddons.some(
-            (catalogueAddon) => selectedIds.includes(catalogueAddon.id) && catalogueAddon.name === addon.name,
-          ),
-        );
+        // cochés qui manquaient. Les mises à jour automatiques (ex. Comet) et
+        // retraits d'addons hors ligne (Frenchio, VF Trailer) s'ajoutent à la
+        // même écriture atomique pour que le bouton « Annuler » puisse tout
+        // remettre en état d'un seul coup.
+        const addedCandidates =
+          selectedIds.length > 0
+            ? NuvioApi.buildAddonsList(keysForBuild, {
+                profileName: target.profileName,
+                loostream: selectedIds.includes("loostream"),
+                uwuFr: selectedIds.includes("uwu-fr"),
+                lumioManifestUrl: manifestUrls.lumio,
+                streamFusionManifestUrl: manifestUrls.streamfusion,
+                bingecatManifestUrl: manifestUrls.bingecat,
+              }).filter((addon: NuvioAddonInstall) =>
+                missingAddons.some(
+                  (catalogueAddon) =>
+                    selectedIds.includes(catalogueAddon.id) && catalogueAddon.name === addon.name,
+                ),
+              )
+            : [];
 
-        // Un manifest muet n'est pas installé : dans le profil il ne donnerait
-        // ni source ni rangée, et l'accueil garderait une entrée morte.
-        const preflight = await preflightManifests(addons);
-        if (preflight.ready.length > 0) {
+        const upgradeCandidates = upgradableAddons.map((upgrade) => ({
+          name: upgrade.name,
+          url: upgrade.newUrl,
+          oldUrl: upgrade.oldUrl,
+        }));
+
+        // Un manifest muet n'est pas installé, et un addon à actualiser ne
+        // remplace son ancienne URL que si la nouvelle répond bien.
+        const candidates = [
+          ...addedCandidates.map((addon) => ({ ...addon, kind: "added" as const })),
+          ...upgradeCandidates.map((addon) => ({ ...addon, kind: "upgraded" as const })),
+        ];
+        const preflight =
+          candidates.length > 0
+            ? await preflightManifests(candidates)
+            : { ready: [] as typeof candidates, failed: [] };
+
+        const readyAdded = preflight.ready.filter((addon) => addon.kind === "added");
+        const readyUpgraded = preflight.ready.filter(
+          (addon): addon is (typeof upgradeCandidates)[number] & { kind: "upgraded" } =>
+            addon.kind === "upgraded",
+        );
+        const removeHosts = retiredAddons.map((addon) => addon.host);
+        const removeUrls = readyUpgraded.map((addon) => addon.oldUrl);
+
+        if (preflight.ready.length > 0 || removeHosts.length > 0) {
           const { previous } = await NuvioApi.installAddons(
             target.token,
             target.profileIndex,
-            preflight.ready,
+            preflight.ready.map(({ name, url }) => ({ name, url })),
+            { removeHosts, removeUrls },
           );
           if (previous.length > 0) {
             setUndoState({
@@ -496,12 +544,17 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
               },
             });
           }
+          removedNow = retiredAddons.map((addon) => addon.name);
         }
-        installedNow = preflight.ready.map((addon: NuvioAddonInstall) => addon.name);
+
+        installedNow = readyAdded.map((addon) => addon.name);
+        upgradedNow = readyUpgraded.map((addon) => addon.name);
         setSkippedNames(preflight.failed.map((addon) => `${addon.name} (${addon.reason})`));
       }
 
       setInstalledNames(installedNow);
+      setUpgradedNames(upgradedNow);
+      setRemovedNames(removedNow);
       setProgressState({
         step: "Profil à jour",
         percent: 100,
@@ -672,10 +725,33 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
                 <p className="mt-1.5 text-xs leading-relaxed text-mist-400">
                   Les collections sont remplacées par celles du site. Aucun addon
                   n&apos;est coché d&apos;avance : cochez ceux que vous voulez
-                  ajouter, les addons déjà présents ne sont ni réinstallés ni
-                  modifiés.
+                  ajouter. Les addons hors ligne ou obsolètes du pack sont mis au
+                  propre automatiquement, sans toucher à vos autres addons.
                 </p>
               </div>
+
+              {(retiredAddons.length > 0 || upgradableAddons.length > 0) && (
+                <div className="rounded-2xl border border-gold-500/35 bg-gold-500/5 p-4 space-y-2.5">
+                  <span className="text-xs font-bold text-mist-100 flex items-center gap-2">
+                    <RefreshCw className="w-3.5 h-3.5 text-gold-400 shrink-0" />
+                    <span>Nettoyage et mises à jour automatiques</span>
+                  </span>
+                  <ul className="space-y-1.5 text-[11px] leading-relaxed text-mist-300">
+                    {retiredAddons.map((addon) => (
+                      <li key={addon.id}>
+                        • <strong className="text-mist-100">Retrait de {addon.name}</strong> :{" "}
+                        {addon.reason}.
+                      </li>
+                    ))}
+                    {upgradableAddons.map((addon) => (
+                      <li key={addon.oldUrl}>
+                        • <strong className="text-mist-100">Mise à jour de {addon.name}</strong> :{" "}
+                        {addon.reason} (vos clés sont conservées).
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               {installedAddons.length > 0 && (
                 <div className="rounded-2xl border border-surface-border/50 bg-surface-elevated/60 p-4 space-y-2">
@@ -762,8 +838,9 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
 
                 {missingAddons.length === 0 ? (
                   <p className="rounded-xl border border-surface-border/50 bg-surface/50 px-3.5 py-3 text-[11px] leading-relaxed text-mist-400">
-                    Tous les addons du pack sont déjà installés sur ce profil. La
-                    mise à jour se limitera aux collections.
+                    {retiredAddons.length > 0 || upgradableAddons.length > 0
+                      ? "Tous les addons du pack sont déjà installés. La mise à jour actualisera les collections et appliquera le nettoyage ci-dessus."
+                      : "Tous les addons du pack sont déjà installés sur ce profil. La mise à jour se limitera aux collections."}
                   </p>
                 ) : (
                   missingAddons.map((addon) => (
@@ -960,7 +1037,9 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
                     Mettre à jour les collections
                     {selectedIds.length > 0
                       ? ` et installer ${selectedIds.length} addon${selectedIds.length > 1 ? "s" : ""}`
-                      : ""}
+                      : retiredAddons.length > 0 || upgradableAddons.length > 0
+                        ? " et actualiser les addons"
+                        : ""}
                   </span>
                 </button>
               </div>
@@ -1006,8 +1085,19 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
                   contient la version à jour des {stats.totalCollections} collections
                   francophones et de leurs {stats.totalFolders} dossiers
                   {installedNames.length > 0
-                    ? `, plus ${installedNames.length} addon${installedNames.length > 1 ? "s" : ""} : ${installedNames.join(", ")}.`
-                    : ", sans nouvel addon : le pack était déjà complet."}
+                    ? `, plus ${installedNames.length} addon${installedNames.length > 1 ? "s" : ""} : ${installedNames.join(", ")}`
+                    : ""}
+                  {upgradedNames.length > 0
+                    ? ` ; mis à jour : ${upgradedNames.join(", ")}`
+                    : ""}
+                  {removedNames.length > 0
+                    ? ` ; retirés : ${removedNames.join(", ")}`
+                    : ""}
+                  {installedNames.length === 0 &&
+                  upgradedNames.length === 0 &&
+                  removedNames.length === 0
+                    ? ", sans changement d'addon : le pack était déjà à jour."
+                    : "."}
                 </p>
                 {skippedNames.length > 0 && (
                   <p className="text-xs text-mist-400 mt-2 max-w-md mx-auto leading-relaxed">
@@ -1030,9 +1120,9 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
                     manifest reste le même.
                   </li>
                   <li>
-                    Les réglages du profil et les addons déjà installés n&apos;ont
-                    pas été touchés. Un addon ajouté ici apparaît dans Nuvio à sa
-                    prochaine synchronisation.
+                    Les réglages du profil et vos autres addons personnels sont
+                    conservés. Les changements d&apos;addons apparaissent dans
+                    Nuvio à sa prochaine synchronisation.
                   </li>
                   <li>
                     Cette fenêtre reste ouverte depuis la page d&apos;accueil : vous

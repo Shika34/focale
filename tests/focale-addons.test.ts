@@ -3,9 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   addonHost,
   addonsNeedingManifestUrl,
+  findRetiredAddons,
+  findUpgradableAddons,
   FOCALE_ADDONS,
   isAddonInstalled,
   neededKeys,
+  RETIRED_ADDONS,
   splitFocaleAddons,
   storedDebridKey,
   storedTmdbKey,
@@ -166,5 +169,59 @@ describe("clés déjà enregistrées dans le profil", () => {
 
   it("ne connaît pas AllDebrid, que Nuvio ne stocke pas", () => {
     expect(storedDebridKey({ "debrid:alldebrid": "cle-alldebrid" })).toBeNull();
+  });
+});
+
+describe("findRetiredAddons", () => {
+  it("détecte Frenchio et VF Trailer présents dans un profil sans toucher aux autres addons", () => {
+    const addons = [
+      ...installedPack,
+      { name: "Frenchio", url: "https://frenchio.elfhosted.com/eyJ0bWRiX2tleSI6IngifQ==/manifest.json" },
+      { name: "VF Trailer", url: "https://vf-trailer-off.vercel.app/eyJwc2V1ZG8iOiJmb2NhbGUifQ/manifest.json" },
+    ];
+
+    const retired = findRetiredAddons(addons);
+    expect(retired.map((addon) => addon.id)).toEqual(["frenchio", "vf-trailer"]);
+    expect(RETIRED_ADDONS.map((addon) => addon.host)).toEqual([
+      "frenchio.elfhosted.com",
+      "vf-trailer-off.vercel.app",
+    ]);
+  });
+
+  it("renvoie une liste vide quand aucun addon retiré n'est installé", () => {
+    expect(findRetiredAddons(installedPack)).toEqual([]);
+  });
+});
+
+describe("findUpgradableAddons", () => {
+  it("repère un ancien Comet à mettre à jour et ignore un Comet déjà à jour", () => {
+    const oldComet = `https://comet.elfhosted.com/${Buffer.from(
+      JSON.stringify({
+        cachedOnly: false,
+        scrapeDebridAccountTorrents: false,
+        debridServices: [{ service: "torbox", apiKey: "TB-KEY" }],
+      }),
+    ).toString("base64")}/manifest.json`;
+    const newComet = `https://comet.elfhosted.com/${Buffer.from(
+      JSON.stringify({
+        cachedOnly: true,
+        scrapeDebridAccountTorrents: true,
+        debridServices: [{ service: "torbox", apiKey: "TB-KEY" }],
+      }),
+    ).toString("base64")}/manifest.json`;
+
+    const upgrades = findUpgradableAddons([
+      { name: "Comet", url: oldComet },
+      { name: "Extension perso", url: "https://exemple.test/manifest.json" },
+    ]);
+    expect(upgrades).toHaveLength(1);
+    expect(upgrades[0]).toMatchObject({
+      id: "comet",
+      name: "Comet",
+      oldUrl: oldComet,
+    });
+    expect(upgrades[0].newUrl).not.toBe(oldComet);
+
+    expect(findUpgradableAddons([{ name: "Comet", url: newComet }])).toEqual([]);
   });
 });

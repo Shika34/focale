@@ -24,6 +24,7 @@ import {
   debridNames,
 } from "./manifest-urls";
 import { normaliseBingecatManifestUrl } from "./bingecat";
+import { addonHost } from "./focale-addons";
 import type { AddonSnapshotRow } from "./addons-backup";
 import { normalizeTmdbKey } from "./tmdb-key";
 
@@ -743,7 +744,11 @@ export const NuvioApi = {
   async installAddons(
     token: string,
     profileId: number,
-    addons: { name: string; url: string }[]
+    addons: { name: string; url: string }[],
+    options?: {
+      removeUrls?: readonly string[];
+      removeHosts?: readonly string[];
+    }
   ): Promise<{ installed: number; previous: AddonSnapshotRow[] }> {
     assertProfileIndex(profileId);
     const incoming = addons.filter((a) => a.url?.trim());
@@ -751,9 +756,18 @@ export const NuvioApi = {
       () => [] as AddonSnapshotRow[]
     );
     const incomingUrls = new Set(incoming.map((addon) => addon.url));
-    const extras = previous.filter((addon) => !incomingUrls.has(addon.url));
+    const removeUrls = new Set(options?.removeUrls ?? []);
+    const removeHosts = new Set(
+      (options?.removeHosts ?? []).map((host) => host.trim().toLowerCase()).filter(Boolean)
+    );
+    const extras = previous.filter(
+      (addon) =>
+        !incomingUrls.has(addon.url) &&
+        !removeUrls.has(addon.url) &&
+        !removeHosts.has(addonHost(addon.url))
+    );
     // Les addons du pack passent devant et sont activés ; ceux qui étaient déjà
-    // là gardent leur état et leur lien.
+    // là gardent leur état et leur lien, sauf ceux retirés ou remplacés.
     const merged = [
       ...incoming.map((addon) => ({ name: addon.name, url: addon.url, enabled: true })),
       ...extras.map((addon) => ({ name: addon.name, url: addon.url, enabled: addon.enabled })),
@@ -771,6 +785,9 @@ export const NuvioApi = {
       });
       return { installed: incoming.length, previous };
     } catch (pushErr) {
+      if (removeUrls.size > 0 || removeHosts.size > 0) {
+        throw pushErr;
+      }
       console.warn("sync_push_addons a échoué, repli sur insertion unitaire:", pushErr);
       const ownerId = await this.getOwnerId(token);
       let installedCount = 0;

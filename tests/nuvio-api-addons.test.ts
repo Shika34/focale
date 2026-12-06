@@ -77,6 +77,52 @@ describe("NuvioApi.installAddons", () => {
     expect(pushed.filter((addon) => addon.url === url)).toHaveLength(1);
     expect(result.previous).toHaveLength(2);
   });
+
+  it("retire les hôtes retirés et remplace une ancienne URL sans créer de doublon", async () => {
+    const existing = [
+      { name: "Frenchio", url: "https://frenchio.elfhosted.com/abc/manifest.json", enabled: true, sort_order: 0 },
+      { name: "VF Trailer", url: "https://vf-trailer-off.vercel.app/def/manifest.json", enabled: true, sort_order: 1 },
+      { name: "Comet", url: "https://comet.elfhosted.com/OLD/manifest.json", enabled: true, sort_order: 2 },
+      { name: "Perso", url: "https://perso.example/manifest.json", enabled: false, sort_order: 3 },
+    ];
+    const calls = stubSupabase(existing);
+
+    const result = await NuvioApi.installAddons(
+      "jeton",
+      1,
+      [{ name: "Comet", url: "https://comet.elfhosted.com/NEW/manifest.json" }],
+      {
+        removeHosts: ["frenchio.elfhosted.com", "vf-trailer-off.vercel.app"],
+        removeUrls: ["https://comet.elfhosted.com/OLD/manifest.json"],
+      },
+    );
+
+    expect(result.previous).toEqual(existing);
+    const push = calls.find((call) => call.url.includes("sync_push_addons"));
+    expect(push?.body.p_addons).toEqual([
+      { name: "Comet", url: "https://comet.elfhosted.com/NEW/manifest.json", enabled: true, sort_order: 0 },
+      { name: "Perso", url: "https://perso.example/manifest.json", enabled: false, sort_order: 1 },
+    ]);
+  });
+
+  it("peut nettoyer des hôtes retirés même sans nouvel addon à installer", async () => {
+    const existing = [
+      { name: "Frenchio", url: "https://frenchio.elfhosted.com/abc/manifest.json", enabled: true, sort_order: 0 },
+      { name: "Perso", url: "https://perso.example/manifest.json", enabled: true, sort_order: 1 },
+    ];
+    const calls = stubSupabase(existing);
+
+    const result = await NuvioApi.installAddons("jeton", 1, [], {
+      removeHosts: ["frenchio.elfhosted.com"],
+    });
+
+    expect(result.installed).toBe(0);
+    expect(result.previous).toEqual(existing);
+    const push = calls.find((call) => call.url.includes("sync_push_addons"));
+    expect(push?.body.p_addons).toEqual([
+      { name: "Perso", url: "https://perso.example/manifest.json", enabled: true, sort_order: 0 },
+    ]);
+  });
 });
 
 describe("NuvioApi.restoreAddons", () => {

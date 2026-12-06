@@ -12,6 +12,7 @@ import {
   debridEntries,
   debridNames,
   debridUsableBy,
+  upgradeCometManifestUrl,
 } from "@/lib/manifest-urls";
 
 /** Décode une config base64 UTF-8 prise dans le chemin d'un manifest. */
@@ -236,5 +237,57 @@ describe("buildUwuFrUrl", () => {
 
   it("garde TorBox comme débrideur préféré même quand les quatre clés sont fournies", () => {
     expect(decodePathConfig(buildUwuFrUrl(ALL_KEYS, "TMDB-KEY")).debrid_preferred).toBe("torbox");
+  });
+});
+
+describe("upgradeCometManifestUrl", () => {
+  function encodeComet(config: Record<string, unknown>): string {
+    return `https://comet.elfhosted.com/${Buffer.from(JSON.stringify(config)).toString("base64")}/manifest.json`;
+  }
+
+  it("met à jour un ancien Comet sans toucher aux clés de débrideurs existantes", () => {
+    const oldUrl = encodeComet({
+      cachedOnly: false,
+      scrapeDebridAccountTorrents: false,
+      debridServices: [
+        { service: "torbox", apiKey: "TB-KEY" },
+        { service: "alldebrid", apiKey: "AD-KEY" },
+      ],
+      languages: { required: [], allowed: [], exclude: [], preferred: ["fr"] },
+    });
+
+    const upgraded = upgradeCometManifestUrl(oldUrl);
+    expect(upgraded).not.toBeNull();
+    expect(upgraded).not.toBe(oldUrl);
+
+    const nextConfig = decodePathConfig(upgraded!);
+    expect(nextConfig.cachedOnly).toBe(true);
+    expect(nextConfig.scrapeDebridAccountTorrents).toBe(true);
+    expect(nextConfig.debridServices).toEqual([
+      { service: "torbox", apiKey: "TB-KEY" },
+      { service: "alldebrid", apiKey: "AD-KEY" },
+    ]);
+    expect(nextConfig.languages).toEqual({
+      required: [],
+      allowed: [],
+      exclude: [],
+      preferred: ["fr"],
+    });
+  });
+
+  it("renvoie null si Comet est déjà à jour", () => {
+    const upToDate = buildCometUrl(BOTH_KEYS);
+    expect(upgradeCometManifestUrl(upToDate)).toBeNull();
+  });
+
+  it("renvoie null pour un Comet sans débrideur ou une autre URL", () => {
+    expect(upgradeCometManifestUrl("https://comet.elfhosted.com/manifest.json")).toBeNull();
+    expect(
+      upgradeCometManifestUrl(
+        encodeComet({ cachedOnly: false, scrapeDebridAccountTorrents: false, debridServices: [] }),
+      ),
+    ).toBeNull();
+    expect(upgradeCometManifestUrl("https://torrentio.strem.fun/torbox=X/manifest.json")).toBeNull();
+    expect(upgradeCometManifestUrl("https://comet.elfhosted.com/pas-du-base64!!!/manifest.json")).toBeNull();
   });
 });

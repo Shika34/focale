@@ -295,3 +295,51 @@ export function buildCometUrl(keys: DebridKeys): string {
     },
   });
 }
+
+/**
+ * Met à jour un manifest Comet déjà installé dans un profil pour activer
+ * `cachedOnly` et `scrapeDebridAccountTorrents`, en conservant intactes toutes
+ * ses clés de débrideurs et préférences existantes.
+ *
+ * Renvoie `null` si l'URL n'est pas un manifest Comet configuré avec au moins
+ * un débrideur, ou si les deux réglages sont déjà actifs.
+ */
+export function upgradeCometManifestUrl(url: string): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url.trim());
+  } catch {
+    return null;
+  }
+  if (parsed.hostname.toLowerCase() !== "comet.elfhosted.com") return null;
+
+  const segments = parsed.pathname.split("/").filter(Boolean);
+  if (segments.length !== 2 || segments[1] !== "manifest.json") return null;
+
+  const raw = segments[0].replace(/-/g, "+").replace(/_/g, "/");
+  const padding = raw.length % 4 === 0 ? "" : "=".repeat(4 - (raw.length % 4));
+
+  let config: Record<string, unknown>;
+  try {
+    const binary = atob(`${raw}${padding}`);
+    const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+    const decoded: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    if (!decoded || typeof decoded !== "object" || Array.isArray(decoded)) return null;
+    config = decoded as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+
+  if (!Array.isArray(config.debridServices) || config.debridServices.length === 0) {
+    return null;
+  }
+  if (config.cachedOnly === true && config.scrapeDebridAccountTorrents === true) {
+    return null;
+  }
+
+  return `${COMET_BASE}/${base64Utf8Config({
+    ...config,
+    cachedOnly: true,
+    scrapeDebridAccountTorrents: true,
+  })}/manifest.json`;
+}

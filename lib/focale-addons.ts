@@ -13,6 +13,7 @@
  * l'assistant, avec les clés de métadonnées et les catalogues français.
  */
 
+import { upgradeCometManifestUrl } from "@/lib/manifest-urls";
 import { PROVIDER_GUIDES } from "@/lib/provider-guides";
 
 /** Clés dont un addon ne peut pas se passer pour être généré. */
@@ -223,8 +224,73 @@ const STORED_DEBRID_LABELS: Record<string, string> = {
   realdebrid: "Real-Debrid",
 };
 
+/** Addon retiré du pack Focale (hébergeur fermé ou hors ligne). */
+export interface RetiredAddon {
+  id: string;
+  name: string;
+  host: string;
+  reason: string;
+}
+
+/** Addon déjà installé dont le manifest doit être remplacé par une version à jour. */
+export interface AddonUpgrade {
+  id: string;
+  name: string;
+  oldUrl: string;
+  newUrl: string;
+  reason: string;
+}
+
 /**
- * Clé de débrideur déjà enregistrée dans le profil, avec son fournisseur.
+ * Addons autrefois installés par Focale dont les instances publiques sont
+ * hors ligne ou retirées : la fenêtre de mise à jour les retire du profil
+ * sans toucher aux autres addons de l'utilisateur.
+ */
+export const RETIRED_ADDONS: readonly RetiredAddon[] = [
+  {
+    id: "frenchio",
+    name: "Frenchio",
+    host: "frenchio.elfhosted.com",
+    reason: "retiré d'ElfHosted",
+  },
+  {
+    id: "vf-trailer",
+    name: "VF Trailer",
+    host: "vf-trailer-off.vercel.app",
+    reason: "service hors ligne",
+  },
+];
+
+/** Addons retirés du pack qui sont encore présents dans ce profil. */
+export function findRetiredAddons(installed: readonly InstalledAddon[]): RetiredAddon[] {
+  const hosts = new Set(installed.map((row) => addonHost(row.url)).filter(Boolean));
+  return RETIRED_ADDONS.filter((addon) => hosts.has(addon.host));
+}
+
+/**
+ * Addons du pack déjà présents dans le profil dont les réglages de manifest
+ * peuvent être mis à jour sur place, sans redemander aucune clé.
+ */
+export function findUpgradableAddons(installed: readonly InstalledAddon[]): AddonUpgrade[] {
+  const upgrades: AddonUpgrade[] = [];
+
+  for (const row of installed) {
+    const newUrl = upgradeCometManifestUrl(row.url);
+    if (newUrl) {
+      upgrades.push({
+        id: "comet",
+        name: row.name.trim() || "Comet",
+        oldUrl: row.url,
+        newUrl,
+        reason: "flux en cache uniquement et accès aux torrents de votre débrideur",
+      });
+    }
+  }
+
+  return upgrades;
+}
+
+/** Clé de débrideur déjà enregistrée dans le profil, avec son fournisseur.
  * AllDebrid n'y figure jamais : Nuvio ne le connaît pas, sa clé ne vit que
  * dans les manifests Torrentio, Comet et UwU-FR.
  */
