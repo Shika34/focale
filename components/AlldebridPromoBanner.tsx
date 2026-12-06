@@ -24,8 +24,8 @@ export function AlldebridPromoBanner() {
           <h3 className="display mt-3 text-2xl text-mist-100">AllDebrid</h3>
           <p className="mt-2 text-sm leading-relaxed text-mist-300">
             Lecture instantanée en 4K HDR, sans attente ni torrent local. Votre
-            clé API AllDebrid débrite les flux trouvés par Torrentio et Comet, et
-            alimente aussi votre profil Lumio.
+            clé API AllDebrid débride les flux trouvés par Torrentio, Comet et
+            UwU-FR, et alimente aussi votre profil Lumio.
           </p>
         </div>
 
@@ -52,7 +52,7 @@ export function AlldebridPromoBanner() {
             href={KEY_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-line bg-ink-600 px-3.5 py-2 text-xs font-medium text-mist-200 transition-colors hover:bg-ink-500"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-line bg-ink-600 px-4 py-2.5 text-xs font-medium text-mist-200 transition-colors hover:bg-ink-500"
           >
             <span>Ouvrir la page des clés</span>
             <ExternalLink className="h-3.5 w-3.5" />
@@ -124,10 +124,10 @@ export function AlldebridPromoBanner() {
         <p className="text-xs leading-relaxed text-mist-300">
           AllDebrid n&apos;est pas intégré nativement à Nuvio : les services
           connectés de l&apos;application ne connaissent que TorBox et Premiumize.
-          Avec AllDebrid, ce sont Torrentio et Comet qui débrident : l&apos;assistant
-          les configure pour vous, et le résultat est le même à l&apos;écran. Aucun
-          lien d&apos;affiliation : cette section existe parce que l&apos;assistant
-          accepte aussi AllDebrid.
+          Avec AllDebrid, ce sont Torrentio, Comet et UwU-FR qui débrident :
+          l&apos;assistant les configure pour vous, et le résultat est le même à
+          l&apos;écran. Aucun lien d&apos;affiliation : cette section existe
+          parce que l&apos;assistant accepte aussi AllDebrid.
         </p>
       </div>
     </div>

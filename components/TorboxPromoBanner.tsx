@@ -62,7 +62,7 @@ export function TorboxPromoBanner() {
           </div>
           <button
             onClick={() => copy(REFERRAL_CODE, "referral")}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-line bg-ink-600 px-3.5 py-2 text-xs font-medium text-mist-200 transition-colors hover:bg-ink-500"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-line bg-ink-600 px-4 py-2.5 text-xs font-medium text-mist-200 transition-colors hover:bg-ink-500"
           >
             {copied === "referral" ? (
               <>

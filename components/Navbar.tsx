@@ -73,7 +73,7 @@ export function Navbar() {
             <div className="flex md:hidden">
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="p-2 text-mist-300 hover:text-mist-100"
+                className="flex h-11 w-11 items-center justify-center rounded-lg text-mist-300 hover:text-mist-100"
                 aria-label={mobileMenuOpen ? "Fermer le menu" : "Ouvrir le menu"}
               >
                 {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}

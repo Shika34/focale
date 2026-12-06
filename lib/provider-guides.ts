@@ -87,7 +87,7 @@ export const PROVIDER_GUIDES: Record<
       },
       {
         title: "Copier la clé",
-        detail: "La clé v4 s'affiche dans votre dashboard : copiez-la et collez-la dans le champ ci-dessous.",
+        detail: "La clé v4 s'affiche dans votre dashboard : copiez-la pour la coller dans le champ TheTVDB de l'assistant.",
       },
     ],
     signupUrl: "https://thetvdb.com/auth/register",
@@ -113,7 +113,7 @@ export const PROVIDER_GUIDES: Record<
       },
       {
         title: "Copier la clé",
-        detail: "Copiez la clé et collez-la dans le champ ci-dessous.",
+        detail: "Copiez la clé pour la coller dans le champ MDBList de l'assistant.",
       },
     ],
     signupUrl: "https://mdblist.com/",
@@ -139,7 +139,7 @@ export const PROVIDER_GUIDES: Record<
       },
       {
         title: "Créer la clé API",
-        detail: "Générez ou copiez votre clé API, puis collez-la dans le champ ci-dessous. Gardez-la privée : elle donne accès à votre quota.",
+        detail: "Générez ou copiez votre clé API, puis collez-la dans le champ TorBox de l'assistant. Gardez-la privée : elle donne accès à votre quota.",
       },
       {
         title: "Lire vos fichiers personnels dans Nuvio",
@@ -169,7 +169,7 @@ export const PROVIDER_GUIDES: Record<
       },
       {
         title: "Copier la clé",
-        detail: "AllDebrid envoie généralement un email de sécurité pour autoriser cette nouvelle connexion : ouvrez-le si vous le recevez, puis collez la clé dans le champ ci-dessous. Gardez-la privée : comme un mot de passe, elle donne accès à votre compte.",
+        detail: "AllDebrid envoie généralement un email de sécurité pour autoriser cette nouvelle connexion : ouvrez-le si vous le recevez, puis collez la clé dans le champ AllDebrid de l'assistant. Gardez-la privée : comme un mot de passe, elle donne accès à votre compte.",
       },
     ],
     signupUrl: "https://alldebrid.fr/register/",
@@ -199,7 +199,7 @@ export const PROVIDER_GUIDES: Record<
       },
       {
         title: "Copier le jeton privé",
-        detail: "Cliquez sur « Afficher » à côté de « Jeton privé », puis copiez la longue suite de caractères et collez-la dans le champ ci-dessous. Gardez-la privée : elle donne accès à votre compte.",
+        detail: "Cliquez sur « Afficher » à côté de « Jeton privé », puis copiez la longue suite de caractères pour la coller dans le champ Real-Debrid de l'assistant. Gardez-la privée : elle donne accès à votre compte.",
       },
     ],
     signupUrl: "https://real-debrid.com/",
@@ -229,7 +229,7 @@ export const PROVIDER_GUIDES: Record<
       },
       {
         title: "Copier la clé API",
-        detail: "Dans la section « API », cliquez sur « Show API Key », copiez la clé et collez-la dans le champ ci-dessous. Gardez-la privée : elle donne accès à votre compte.",
+        detail: "Dans la section « API », cliquez sur « Show API Key », copiez la clé et collez-la dans le champ Premiumize de l'assistant. Gardez-la privée : elle donne accès à votre compte.",
       },
     ],
     signupUrl: "https://www.premiumize.me/register",
@@ -277,7 +277,7 @@ export const PROVIDER_GUIDES: Record<
       },
       {
         title: "Copier le lien du manifest (Installer)",
-        detail: "À l'étape « Installer » puis sur la page « Installation » (ou depuis la « Vue d'ensemble »), cliquez sur « Copier le lien », puis collez cette adresse dans le champ ci-dessous.",
+        detail: "À l'étape « Installer » puis sur la page « Installation » (ou depuis la « Vue d'ensemble »), cliquez sur « Copier le lien », puis collez cette adresse dans le champ Lumio de l'assistant.",
       },
     ],
     signupUrl: "https://mylumio.tv/configure",
@@ -315,7 +315,7 @@ export const PROVIDER_GUIDES: Record<
       },
       {
         title: "Générer puis copier le lien de manifest",
-        detail: "À l'étape « Installation », cliquez sur « Générer le manifest » : le lien apparaît sous « Lien manifest » avec un bouton « Copier » (de la forme https://streamfusion.stremio-epsilon.ca/xxxxxx/manifest.json). Revenez ici et collez-le dans le champ StreamFusion.",
+        detail: "À l'étape « Installation », cliquez sur « Générer le manifest » : le lien apparaît sous « Lien manifest » avec un bouton « Copier » (de la forme https://streamfusion.stremio-epsilon.ca/xxxxxx/manifest.json). Collez-le ensuite dans le champ StreamFusion de l'assistant.",
       },
     ],
     signupUrl: "https://streamfusion.stremio-epsilon.ca/configure",

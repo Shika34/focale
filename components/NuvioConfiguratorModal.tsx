@@ -23,7 +23,12 @@ import {
   Star,
 } from "lucide-react";
 import { SITE } from "@/lib/site";
-import { NuvioApi, authErrorMessage, profileTargetIssue } from "@/lib/nuvio-api";
+import {
+  NuvioApi,
+  authErrorMessage,
+  profileTargetIssue,
+  validateNuvioCredentials,
+} from "@/lib/nuvio-api";
 import {
   buildLumioUrl,
   buildStreamFusionUrl,
@@ -831,9 +836,12 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
   const goToNextStep = async () => {
     setErrorMessage("");
 
-    if (step === 1 && (!email.trim() || !password.trim())) {
-      setErrorMessage("Veuillez renseigner votre email et votre mot de passe Nuvio avant de continuer.");
-      return;
+    if (step === 1) {
+      const credentialsIssue = validateNuvioCredentials(email, password);
+      if (credentialsIssue) {
+        setErrorMessage(credentialsIssue);
+        return;
+      }
     }
 
     if (step === 1 && !currentVerifiedAuth) {
@@ -1163,7 +1171,7 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="configurateur-nuvio-titre"
-        className="max-h-[92vh] w-full max-w-2xl overflow-hidden rounded-card border border-line bg-ink-800 shadow-panel flex flex-col"
+        className="max-h-[92dvh] w-full max-w-2xl overflow-hidden rounded-card border border-line bg-ink-800 shadow-panel flex flex-col"
       >
         <div className="p-5 sm:p-6 border-b border-surface-border flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -1208,18 +1216,20 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                     style={{ width: `${(step / totalSteps) * 100}%` }}
                   />
                 </div>
-                <div className="flex gap-2 overflow-x-auto no-scrollbar sm:grid sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {([1, 2, 3, 4] as WizardStep[]).map((item) => (
                     <button
                       key={item}
                       type="button"
+                      disabled={item > step}
+                      aria-current={item === step ? "step" : undefined}
                       onClick={() => (item < step ? setStep(item) : undefined)}
-                      className={`shrink-0 whitespace-nowrap rounded-xl px-3 py-2 text-[11px] font-bold border transition-colors sm:shrink sm:px-2 ${
+                      className={`rounded-xl px-2.5 py-2 text-xs font-bold border transition-colors ${
                         item === step
                           ? "bg-gold-500/20 border-gold-400 text-mist-100"
                           : item < step
                             ? "bg-sage-500/10 border-sage-500/30 text-sage-300 hover:bg-sage-500/15"
-                            : "bg-surface/60 border-surface-border text-mist-500"
+                            : "bg-surface/60 border-surface-border text-mist-500 cursor-not-allowed opacity-70"
                       }`}
                     >
                       {item}. {stepTitles[item]}
@@ -1353,7 +1363,7 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                     <p className="text-sm text-mist-400 mt-2 leading-relaxed">
                       Il vous faut au moins une clé de débrideur (TorBox,
                       AllDebrid, Real-Debrid ou Premiumize), celle du service
-                      dont vous avez le compte : elle débrite vos flux et
+                      dont vous avez le compte : elle débride vos flux et
                       sert aussi à configurer Torrentio, Comet et vos addons
                       français. Les clés de
                       métadonnées (TMDB, TheTVDB et MDBList) enrichissent les
@@ -1489,7 +1499,7 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                               Sans clé de débrideur (TorBox, AllDebrid,
                               Real-Debrid ou Premiumize), aucun
                               flux vidéo ne se lancera : c&apos;est elle qui
-                              débrite les liens trouvés par Torrentio, Comet et
+                              débride les liens trouvés par Torrentio, Comet et
                               vos addons français.
                             </p>
                           )}

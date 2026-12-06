@@ -92,9 +92,9 @@ export function CollectionBrowser({ collections }: CollectionBrowserProps) {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={`Rechercher parmi ${collectionCounts.folders} dossiers…`}
+              placeholder="Rechercher un dossier, une plateforme ou un genre…"
               aria-label="Rechercher un dossier"
-              className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface/80 border border-surface-border text-mist-100 text-sm placeholder-mist-500 focus:outline-hidden focus:border-gold-500 focus:ring-1 focus:ring-gold-500 transition-all"
+              className="w-full min-h-[44px] pl-10 pr-16 py-2.5 rounded-xl bg-surface/80 border border-surface-border text-mist-100 text-sm placeholder-mist-400 focus:outline-hidden focus:border-gold-500 focus:ring-1 focus:ring-gold-500 transition-all"
             />
             {searchQuery && (
               <button
@@ -109,10 +109,10 @@ export function CollectionBrowser({ collections }: CollectionBrowserProps) {
 
           <button
             onClick={() => setConfigModalOpen(true)}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-ink bg-gold-400 hover:bg-gold-300 shadow-glow shrink-0 transition-all active:scale-95"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-ink bg-gold-400 hover:bg-gold-300 shadow-glow shrink-0 transition-all active:scale-95"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Installer sur mon Nuvio</span>
+            <span>Configurer mon Nuvio</span>
           </button>
         </div>
       </div>
@@ -121,10 +121,10 @@ export function CollectionBrowser({ collections }: CollectionBrowserProps) {
       <div className="flex items-center gap-2 overflow-x-auto pb-4 pt-1 no-scrollbar mb-6">
         <button
           onClick={() => setSelectedCategory("all")}
-          className={`px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
+          className={`min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
             selectedCategory === "all"
               ? "bg-gold-600 text-mist-100 shadow-glow"
-              : "glass-panel text-mist-400 hover:text-mist-100 hover:bg-surface-hover"
+              : "glass-panel text-mist-300 hover:text-mist-100 hover:bg-surface-hover"
           }`}
         >
           Toutes les catégories ({collections.length})
@@ -134,10 +134,10 @@ export function CollectionBrowser({ collections }: CollectionBrowserProps) {
           <button
             key={col.id}
             onClick={() => setSelectedCategory(col.id)}
-            className={`px-3.5 py-2 rounded-xl text-xs font-medium whitespace-nowrap transition-all ${
+            className={`min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all ${
               selectedCategory === col.id
                 ? "bg-gold-600 text-mist-100 shadow-glow"
-                : "glass-panel text-mist-400 hover:text-mist-100 hover:bg-surface-hover"
+                : "glass-panel text-mist-300 hover:text-mist-100 hover:bg-surface-hover"
             }`}
           >
             {col.title} ({col.foldersCount})
@@ -195,8 +195,8 @@ export function CollectionBrowser({ collections }: CollectionBrowserProps) {
                       <span className="font-semibold text-mist-100 text-sm line-clamp-1">
                         {folder.title}
                       </span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-gold-500/10 text-gold-300 border border-gold-500/20 font-mono shrink-0">
-                        {folder.sourcesCount} source
+                      <span className="text-xs px-2 py-0.5 rounded-sm bg-gold-500/10 text-gold-300 border border-gold-500/20 font-mono shrink-0">
+                        {folder.sourcesCount} rangée
                         {folder.sourcesCount > 1 ? "s" : ""}
                       </span>
                     </span>
@@ -206,9 +206,9 @@ export function CollectionBrowser({ collections }: CollectionBrowserProps) {
                     </span>
                   </span>
 
-                  <span className="mt-4 pt-3 border-t border-surface-border/40 flex items-center justify-between text-[11px] text-mist-500">
+                  <span className="mt-4 pt-3 border-t border-surface-border/40 flex items-center justify-between text-xs text-mist-400">
                     <span className="text-gold-400 font-medium">Inclus dans le pack</span>
-                    <span className="inline-flex items-center gap-1 text-mist-400">
+                    <span className="inline-flex items-center gap-1 text-mist-300">
                       <Info className="w-3.5 h-3.5" />
                       <span>Détails</span>
                     </span>
@@ -220,14 +220,23 @@ export function CollectionBrowser({ collections }: CollectionBrowserProps) {
         ))}
 
         {filteredData.length === 0 && (
-          <div className="text-center py-16 glass-card rounded-2xl">
-            <p className="text-mist-400">Aucun dossier ne correspond à votre recherche.</p>
+          <div className="text-center py-14 px-5 glass-card rounded-2xl space-y-3">
+            <p className="text-mist-200 font-medium">
+              {searchQuery.trim()
+                ? `Aucun dossier ne correspond à « ${searchQuery.trim()} ».`
+                : "Aucun dossier ne correspond à votre recherche."}
+            </p>
+            <p className="text-xs leading-relaxed text-mist-400 max-w-md mx-auto">
+              Cette recherche filtre les noms de dossiers (plateformes, chaînes,
+              genres ou acteurs comme Netflix, Action, Comédies). Les titres de
+              films et séries se cherchent directement dans l&apos;application Nuvio.
+            </p>
             <button
               onClick={() => {
                 setSearchQuery("");
                 setSelectedCategory("all");
               }}
-              className="mt-4 px-4 py-2 rounded-xl text-xs font-semibold bg-gold-600 text-mist-100"
+              className="mt-2 min-h-[44px] px-5 py-2.5 rounded-xl text-xs font-semibold bg-gold-600 text-mist-100 hover:bg-gold-500 transition-colors"
             >
               Réinitialiser les filtres
             </button>
@@ -271,7 +280,10 @@ export function CollectionBrowser({ collections }: CollectionBrowserProps) {
 
             <div className="space-y-2">
               <div className="text-xs font-semibold text-mist-400 uppercase tracking-wider">
-                Sources configurées ({activeFolderDetail.folder.sourcesCount})
+                {activeFolderDetail.folder.sourcesCount >
+                activeFolderDetail.folder.sourcesPreview.length
+                  ? `Aperçu des rangées (${activeFolderDetail.folder.sourcesPreview.length} sur ${activeFolderDetail.folder.sourcesCount})`
+                  : `Rangées incluses (${activeFolderDetail.folder.sourcesCount})`}
               </div>
               <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
                 {activeFolderDetail.folder.sourcesPreview.map((src, i) => (
@@ -283,6 +295,15 @@ export function CollectionBrowser({ collections }: CollectionBrowserProps) {
                     <span>{src}</span>
                   </div>
                 ))}
+                {activeFolderDetail.folder.sourcesCount >
+                  activeFolderDetail.folder.sourcesPreview.length && (
+                  <p className="px-3 py-2 text-xs text-mist-400">
+                    +{" "}
+                    {activeFolderDetail.folder.sourcesCount -
+                      activeFolderDetail.folder.sourcesPreview.length}{" "}
+                    autres rangées incluses automatiquement dans ce dossier.
+                  </p>
+                )}
               </div>
             </div>
 
@@ -292,13 +313,13 @@ export function CollectionBrowser({ collections }: CollectionBrowserProps) {
                   setActiveFolderDetail(null);
                   setConfigModalOpen(true);
                 }}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-mist-100 bg-gold-600 hover:bg-gold-500 shadow-glow"
+                className="min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold text-ink bg-gold-400 hover:bg-gold-300 shadow-glow transition-colors"
               >
-                Installer la collection sur Nuvio
+                Configurer mon Nuvio (inclut ce dossier)
               </button>
               <button
                 onClick={() => setActiveFolderDetail(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-mist-400 hover:text-mist-100"
+                className="min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-semibold text-mist-300 hover:text-mist-100"
               >
                 Fermer
               </button>

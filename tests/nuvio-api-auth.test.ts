@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { NuvioApi, authErrorMessage } from "@/lib/nuvio-api";
+import { NuvioApi, authErrorMessage, validateNuvioCredentials } from "@/lib/nuvio-api";
 
 /**
  * `autoAuth` est la vérification du compte déclenchée par « Suivant » à
@@ -119,5 +119,28 @@ describe("authErrorMessage", () => {
   it("laisse tel quel un message déjà explicite", () => {
     const message = "Ce compte Nuvio existe déjà, mais le mot de passe est erroné.";
     expect(authErrorMessage(new Error(message))).toBe(message);
+  });
+
+  it("traduit les erreurs Supabase courantes (mot de passe court, email invalide, email non confirmé, rate limit)", () => {
+    expect(authErrorMessage(new Error("Password should be at least 6 characters."))).toMatch(
+      /au moins 6 caractères/i,
+    );
+    expect(authErrorMessage(new Error("Unable to validate email address: invalid format"))).toMatch(
+      /adresse email valide/i,
+    );
+    expect(authErrorMessage(new Error("Email not confirmed"))).toMatch(/confirmation par email/i);
+    expect(authErrorMessage(new Error("Email rate limit exceeded"))).toMatch(/Patientez/i);
+  });
+});
+
+describe("validateNuvioCredentials", () => {
+  it("refuse les champs vides, un email mal formé ou un mot de passe trop court avant tout appel réseau", () => {
+    expect(validateNuvioCredentials("", "secret123")).toMatch(/email et votre mot de passe/i);
+    expect(validateNuvioCredentials("gerard-pas-un-email", "secret123")).toMatch(/adresse email valide/i);
+    expect(validateNuvioCredentials("gerard@exemple.fr", "123")).toMatch(/au moins 6 caractères/i);
+  });
+
+  it("accepte un email valide avec un mot de passe d'au moins 6 caractères", () => {
+    expect(validateNuvioCredentials("  gerard@exemple.fr  ", "123456")).toBeNull();
   });
 });
