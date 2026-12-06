@@ -26,7 +26,9 @@ import {
 } from "lucide-react";
 import { SITE } from "@/lib/site";
 import {
+  MAX_PROFILES,
   NuvioApi,
+  type NuvioProfile,
   authErrorMessage,
   profileTargetIssue,
   validateNuvioCredentials,
@@ -869,9 +871,22 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
     email: string;
     password: string;
   } | null>(null);
-  /** Nom du profil Nuvio créé (et réutilisé s'il existe déjà) par l'assistant. */
+  /** Nom du profil Nuvio ciblé (existant ou à créer). */
   const [profileName, setProfileName] = useState("FOCALE");
   const [targetProfileName, setTargetProfileName] = useState("FOCALE");
+  /** Profils existants chargés pour les identifiants saisis à l'étape 1. */
+  const [loadedProfiles, setLoadedProfiles] = useState<{
+    email: string;
+    password: string;
+    profiles: NuvioProfile[];
+  } | null>(null);
+  const [loadingProfiles, setLoadingProfiles] = useState(false);
+  const [profileMode, setProfileMode] = useState<"existing" | "new">("new");
+  const profilesFetchSeqRef = useRef(0);
+  const profileNameRef = useRef(profileName);
+  useEffect(() => {
+    profileNameRef.current = profileName;
+  }, [profileName]);
   const [settingsNotice, setSettingsNotice] = useState("");
   /**
    * Addons d'avant l'installation, avec la session qui permet de les remettre
@@ -967,6 +982,74 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
     return data.manifestUrl as string;
   };
 
+  /** Profils déjà chargés pour les identifiants actuellement saisis. */
+  const currentProfiles =
+    loadedProfiles && loadedProfiles.email === email.trim() && loadedProfiles.password === password
+      ? loadedProfiles.profiles
+      : null;
+
+  // Dès qu'un email valide et un mot de passe (6+ car.) sont saisis à l'étape 1,
+  // tente une connexion lecture seule (`login`, ne crée jamais de compte) pour
+  // récupérer les profils existants et permettre d'en choisir un ou d'en créer un.
+  useEffect(() => {
+    if (step !== 1) return;
+    const cleanEmail = email.trim();
+    if (validateNuvioCredentials(cleanEmail, password) !== null) return;
+    if (
+      loadedProfiles &&
+      loadedProfiles.email === cleanEmail &&
+      loadedProfiles.password === password
+    ) {
+      return;
+    }
+
+    const seq = ++profilesFetchSeqRef.current;
+    const timer = setTimeout(async () => {
+      setLoadingProfiles(true);
+      try {
+        const auth = await NuvioApi.login(cleanEmail, password);
+        if (profilesFetchSeqRef.current !== seq) return;
+        const profiles = await NuvioApi.getProfiles(auth.token).catch(() => [] as NuvioProfile[]);
+        if (profilesFetchSeqRef.current !== seq) return;
+
+        setVerifiedAuth({ ...auth, isNewAccount: false, email: cleanEmail, password });
+        setLoadedProfiles({ email: cleanEmail, password, profiles });
+        setErrorMessage("");
+
+        if (profiles.length > 0) {
+          const wanted = (profileNameRef.current.trim() || "FOCALE").toLowerCase();
+          const matching = profiles.find((p) => p.name.trim().toLowerCase() === wanted);
+          if (matching) {
+            setProfileMode("existing");
+            setProfileName(matching.name);
+          } else if (profiles.length >= MAX_PROFILES) {
+            setProfileMode("existing");
+            setProfileName(profiles[0].name);
+          } else {
+            setProfileMode("new");
+          }
+        } else {
+          setProfileMode("new");
+        }
+      } catch {
+        // Compte pas encore créé ou mot de passe en cours de saisie : on reste
+        // silencieux, la validation complète se fera au clic sur « Suivant ».
+      } finally {
+        if (profilesFetchSeqRef.current === seq) {
+          setLoadingProfiles(false);
+        }
+      }
+    }, 650);
+
+    return () => {
+      clearTimeout(timer);
+      if (profilesFetchSeqRef.current === seq) {
+        profilesFetchSeqRef.current += 1;
+        setLoadingProfiles(false);
+      }
+    };
+  }, [email, password, step, loadedProfiles]);
+
   /**
    * Vérifie le compte Nuvio auprès de l'API officielle : connexion si le compte
    * existe, création avec le mot de passe saisi sinon (messages d'erreur en
@@ -988,6 +1071,9 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
     try {
       const auth = await NuvioApi.autoAuth(cleanEmail, password);
       const profiles = await NuvioApi.getProfiles(auth.token).catch(() => null);
+      if (profiles) {
+        setLoadedProfiles({ email: cleanEmail, password, profiles });
+      }
       const issue = profiles ? profileTargetIssue(profiles, profileName) : null;
       if (issue) {
         setVerifiedAuth(null);
@@ -1020,6 +1106,13 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
       if (credentialsIssue) {
         setErrorMessage(credentialsIssue);
         return;
+      }
+      if (currentVerifiedAuth && currentProfiles) {
+        const issue = profileTargetIssue(currentProfiles, profileName);
+        if (issue) {
+          setErrorMessage(issue);
+          return;
+        }
       }
     }
 
@@ -1549,54 +1642,192 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                     </div>
                   </div>
 
-                  {currentVerifiedAuth && (
+                  {loadingProfiles && (
+                    <p
+                      role="status"
+                      className="flex items-center gap-2 text-xs text-mist-400 leading-relaxed"
+                    >
+                      <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin text-gold-400" />
+                      <span>Recherche des profils de ce compte Nuvio…</span>
+                    </p>
+                  )}
+
+                  {!loadingProfiles && currentVerifiedAuth && (
                     <p className="flex items-start gap-2 text-xs text-sage-400 leading-relaxed">
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                       <span>
                         {currentVerifiedAuth.isNewAccount
                           ? "Compte Nuvio créé : ce mot de passe est désormais celui de votre compte."
-                          : "Compte Nuvio vérifié : ce mot de passe correspond bien à ce compte."}
+                          : currentProfiles && currentProfiles.length > 0
+                            ? `Compte Nuvio connecté : ${currentProfiles.length} profil${currentProfiles.length > 1 ? "s" : ""} trouvé${currentProfiles.length > 1 ? "s" : ""}. Choisissez-en un ci-dessous ou créez-en un nouveau.`
+                            : "Compte Nuvio vérifié : ce mot de passe correspond bien à ce compte."}
                       </span>
                     </p>
                   )}
 
-                  <div className="p-4 rounded-2xl bg-surface-elevated/70 border border-surface-border/50 space-y-3">
-                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+                  {currentProfiles && currentProfiles.length > 0 ? (
+                    <div className="p-4 rounded-2xl bg-surface-elevated/70 border border-surface-border/50 space-y-3.5">
                       <div>
-                        <label
-                          htmlFor={profileFieldId}
-                          className="text-sm font-bold text-mist-100 flex items-center gap-2"
-                        >
+                        <span className="text-sm font-bold text-mist-100 flex items-center gap-2">
                           <UserPlus className="w-4 h-4 text-gold-400" />
-                          <span>Nom du profil Nuvio à créer</span>
-                        </label>
+                          <span>Profil Nuvio à configurer</span>
+                        </span>
                         <p className="text-xs text-mist-400 mt-1 leading-relaxed">
-                          L&apos;assistant crée ce profil sur votre compte Nuvio, ou le
-                          réutilise s&apos;il porte déjà ce nom. Les clés de l&apos;étape 2 y
-                          sont enregistrées.
+                          Sélectionnez un profil existant pour le configurer avec Focale,
+                          ou créez un nouveau profil ({currentProfiles.length}/{MAX_PROFILES} emplacements utilisés).
                         </p>
                       </div>
-                      <input
-                        id={profileFieldId}
-                        type="text"
-                        name="nuvio-profile-name"
-                        autoComplete="off"
-                        spellCheck={false}
-                        value={profileName}
-                        onChange={(e) => setProfileName(e.target.value)}
-                        onKeyDown={handleStep1Enter}
-                        maxLength={30}
-                        placeholder="FOCALE"
-                        aria-label="Nom du profil Nuvio à créer"
-                        className="w-full sm:w-64 shrink-0 px-3.5 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm focus:border-gold-500 focus:outline-hidden"
-                      />
-                    </div>
 
-                    <p className="text-xs text-mist-400 leading-relaxed">
-                      Ce nom est celui que vous retrouverez dans l&apos;application Nuvio,
-                      une fois connecté.
-                    </p>
-                  </div>
+                      <div
+                        role="radiogroup"
+                        aria-label="Choix du profil Nuvio"
+                        className="grid grid-cols-1 sm:grid-cols-2 gap-2"
+                      >
+                        {currentProfiles.map((profile) => {
+                          const isSelected =
+                            profileMode === "existing" &&
+                            profileName.trim().toLowerCase() === profile.name.trim().toLowerCase();
+                          return (
+                            <button
+                              key={profile.profile_index}
+                              type="button"
+                              role="radio"
+                              aria-checked={isSelected}
+                              onClick={() => {
+                                setProfileMode("existing");
+                                setProfileName(profile.name);
+                                setErrorMessage("");
+                              }}
+                              className={`min-h-[44px] flex items-center justify-between gap-2.5 rounded-xl border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 ${
+                                isSelected
+                                  ? "border-gold-400 bg-gold-500/15 text-mist-100"
+                                  : "border-surface-border bg-surface/70 text-mist-300 hover:border-gold-500/40 hover:text-mist-100"
+                              }`}
+                            >
+                              <span className="flex items-center gap-2.5 min-w-0">
+                                <span
+                                  className="h-3 w-3 rounded-full shrink-0 border border-white/15"
+                                  style={{
+                                    backgroundColor: profile.avatar_color_hex || "#E0B357",
+                                  }}
+                                />
+                                <span className="text-sm font-semibold truncate">
+                                  {profile.name}
+                                </span>
+                              </span>
+                              <span className="text-[11px] text-mist-400 shrink-0">
+                                Existant
+                              </span>
+                            </button>
+                          );
+                        })}
+
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={profileMode === "new"}
+                          disabled={currentProfiles.length >= MAX_PROFILES}
+                          onClick={() => {
+                            setProfileMode("new");
+                            const focaleTaken = currentProfiles.some(
+                              (p) => p.name.trim().toLowerCase() === "focale",
+                            );
+                            setProfileName(focaleTaken ? "" : "FOCALE");
+                            setErrorMessage("");
+                          }}
+                          className={`min-h-[44px] flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 ${
+                            currentProfiles.length >= MAX_PROFILES
+                              ? "border-surface-border/50 bg-surface/40 text-mist-500 cursor-not-allowed opacity-60"
+                              : profileMode === "new"
+                                ? "border-gold-400 bg-gold-500/15 text-mist-100"
+                                : "border-dashed border-surface-border bg-surface/50 text-mist-300 hover:border-gold-500/50 hover:text-mist-100"
+                          }`}
+                        >
+                          <span className="flex items-center gap-2 text-sm font-semibold">
+                            <UserPlus className="w-4 h-4 text-gold-400 shrink-0" />
+                            <span>Créer un nouveau profil</span>
+                          </span>
+                          {currentProfiles.length >= MAX_PROFILES && (
+                            <span className="text-[11px] text-mist-500 shrink-0">
+                              Complet (6/6)
+                            </span>
+                          )}
+                        </button>
+                      </div>
+
+                      {profileMode === "new" && currentProfiles.length < MAX_PROFILES ? (
+                        <div className="space-y-2 pt-1">
+                          <label
+                            htmlFor={profileFieldId}
+                            className="text-xs font-bold text-mist-100 block"
+                          >
+                            Nom du nouveau profil
+                          </label>
+                          <input
+                            id={profileFieldId}
+                            type="text"
+                            name="nuvio-profile-name"
+                            autoComplete="off"
+                            spellCheck={false}
+                            value={profileName}
+                            onChange={(e) => setProfileName(e.target.value)}
+                            onKeyDown={handleStep1Enter}
+                            maxLength={30}
+                            placeholder="FOCALE"
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm focus:border-gold-500 focus:outline-hidden"
+                          />
+                          <p className="text-xs text-mist-400 leading-relaxed">
+                            Laissez vide pour utiliser « FOCALE ». Si ce nom existe déjà, le
+                            profil correspondant sera réutilisé.
+                          </p>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-mist-400 leading-relaxed">
+                          Le profil « <strong className="text-mist-200">{profileName}</strong> »
+                          recevra les collections, les addons et les clés de l&apos;étape 2.
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="p-4 rounded-2xl bg-surface-elevated/70 border border-surface-border/50 space-y-3">
+                      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+                        <div>
+                          <label
+                            htmlFor={profileFieldId}
+                            className="text-sm font-bold text-mist-100 flex items-center gap-2"
+                          >
+                            <UserPlus className="w-4 h-4 text-gold-400" />
+                            <span>Nom du profil Nuvio à créer</span>
+                          </label>
+                          <p className="text-xs text-mist-400 mt-1 leading-relaxed">
+                            L&apos;assistant crée ce profil sur votre compte Nuvio, ou le
+                            réutilise s&apos;il porte déjà ce nom. Si votre compte existe déjà,
+                            vos profils s&apos;afficheront automatiquement dès que l&apos;email et
+                            le mot de passe seront saisis.
+                          </p>
+                        </div>
+                        <input
+                          id={profileFieldId}
+                          type="text"
+                          name="nuvio-profile-name"
+                          autoComplete="off"
+                          spellCheck={false}
+                          value={profileName}
+                          onChange={(e) => setProfileName(e.target.value)}
+                          onKeyDown={handleStep1Enter}
+                          maxLength={30}
+                          placeholder="FOCALE"
+                          aria-label="Nom du profil Nuvio à créer"
+                          className="w-full sm:w-64 shrink-0 px-3.5 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm focus:border-gold-500 focus:outline-hidden"
+                        />
+                      </div>
+
+                      <p className="text-xs text-mist-400 leading-relaxed">
+                        Ce nom est celui que vous retrouverez dans l&apos;application Nuvio,
+                        une fois connecté.
+                      </p>
+                    </div>
+                  )}
                 </section>
               )}
 

@@ -32,7 +32,7 @@ const SUPABASE_BASE = "https://api.nuvio.tv";
 const SUPABASE_ANON_KEY =
   "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzgxNTIxMzQ2LCJleHAiOjE5MzkyMDEzNDZ9.tmQaj682pwzehpqlgCDMnySOqiUvpgRbrE43T4VJpDI";
 
-interface NuvioProfile {
+export interface NuvioProfile {
   profile_index: number;
   name: string;
   avatar_color_hex?: string;
@@ -326,7 +326,7 @@ export function authErrorMessage(err: unknown): string {
  * (`p_client_max_profiles`) ; l'oublier laisse le serveur sur son ancien
  * comportement à quatre emplacements.
  */
-const MAX_PROFILES = 6;
+export const MAX_PROFILES = 6;
 
 /**
  * Refuse un profil que Nuvio rejetterait, avec un message lisible : sans cette
