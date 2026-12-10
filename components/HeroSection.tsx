@@ -68,9 +68,9 @@ export function HeroSection() {
             </div>
 
             <h1 className="display mt-6 text-[40px] leading-[1.05] text-mist-100 sm:text-[60px]">
-              Tout votre cinéma en français,
+              Tous vos films et séries,
               <br />
-              dans une seule application.
+              réunis en VF et VOSTFR.
             </h1>
 
             <p className="mt-6 max-w-xl text-base leading-relaxed text-mist-300 sm:text-lg">

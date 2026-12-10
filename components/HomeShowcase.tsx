@@ -227,7 +227,7 @@ export function HomeFinalCta() {
           <div className="max-w-xl">
             <p className="eyebrow">Prêt en 5 minutes</p>
             <h2 className="display mt-3 text-3xl leading-[1.08] text-mist-100 sm:text-[40px]">
-              Passez de Nuvio vide à votre salle en français.
+              Passez d&apos;un Nuvio vide à tous vos films et séries en VF et VOSTFR.
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-mist-300">
               L&apos;assistant vous guide étape par étape, avec un tutoriel intégré
