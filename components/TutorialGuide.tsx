@@ -128,22 +128,22 @@ const VOSTFR_TUTORIAL: ProviderGuide = {
     {
       title: "Ouvrir votre profil Lumio",
       detail:
-        "Sur mylumio.tv/configure, choisissez le profil que vous utilisez dans Nuvio sur l'écran « Qui regarde ? ». Vos réglages sont enregistrés dans votre compte Lumio et vous les retrouvez tels quels à chaque visite.",
+        "Sur mylumio.tv/configure, choisissez votre profil sur l'écran « Qui regarde ? » (ou connectez-vous sans mot de passe avec Google, Discord ou votre e-mail pour retrouver vos profils sur tous vos appareils).",
     },
     {
-      title: "Ouvrir Réglages avancés → Son et langues",
+      title: "Ouvrir le menu → Lecture → Son et langues",
       detail:
-        "Depuis la barre latérale ou l'onglet « Lecture », ouvrez les « Réglages avancés » (Général, Image, Son et langues, Filtres, Classement, Profil), puis cliquez sur « Son et langues ». Changer de style de visionnage (L'Essentiel, Zen, Cinéphile, Nomade) conserve vos langues.",
+        "Ouvrez le menu en haut à gauche, allez dans « Lecture » puis cliquez sur « Son et langues » (vous pouvez aussi taper « langues » dans la barre « Rechercher un réglage »).",
     },
     {
       title: "Ajouter le VOSTFR à côté du Français",
       detail:
-        "Sous « Langues des films et séries », cliquez sur « + VOSTFR » pour l'ajouter à côté de « Français ». Les cinq choix sont Français, Multi (plusieurs pistes dans le même fichier), VFQ, VOSTFR et Anglais ; cliquer sur une langue déjà active la retire, et il en reste toujours au moins une.",
+        "Sous « Langues des films et séries », cliquez sur « + VOSTFR » pour l'ajouter à côté de « Français ». Les cinq choix sont Français, Multi (plusieurs pistes dans le même fichier), VFQ, VOSTFR et Anglais ; cliquer sur une langue déjà active la retire, et il en reste toujours au moins une. L'option « Seulement les langues vérifiées » évite les faux tags.",
     },
     {
       title: "Fixer l'ordre de priorité",
       detail:
-        "Les langues retenues apparaissent sous forme de pastilles numérotées (1, 2, 3…). Glissez-déposez (ou utilisez les flèches au clavier) pour placer votre langue préférée en position 1 (le VOSTFR, si c'est votre habitude) : les autres langues gardées restent acceptées, simplement classées après.",
+        "Les langues retenues apparaissent sous forme de pastilles ordonnées. Glissez-déposez (ou utilisez les flèches au clavier) pour placer votre langue préférée en première position (le VOSTFR, si c'est votre habitude) : les autres langues gardées restent acceptées, simplement classées après.",
     },
     {
       title: "Régler les animés séparément",
@@ -153,17 +153,18 @@ const VOSTFR_TUTORIAL: ProviderGuide = {
     {
       title: "Ajuster le classement et les options utiles (facultatif)",
       detail:
-        "Dans les autres rubriques des « Réglages avancés », trois réglages méritent un coup d'œil :",
+        "Dans les autres rubriques du menu « Lecture », quatre réglages méritent un coup d'œil :",
       bullets: [
-        "Classement → « Ce qui passe en premier » : choisissez « Votre langue » pour faire remonter votre langue préférée avant le reste, ou gardez « Meilleure qualité » (les options « Le plus léger d'abord » et « Le plus lourd d'abord » sont aussi disponibles).",
-        "Général : activez « Ce que vous avez déjà », sinon Lumio ignore les fichiers déjà présents sur votre TorBox ou votre AllDebrid.",
-        "Filtres : décochez « Masquer ce qui n'est pas encore sorti » si vous regardez des avant-premières.",
+        "Classement → « Ce qui passe en premier » : choisissez « Votre langue » pour faire remonter votre langue préférée avant le reste, ou gardez « Meilleure qualité » (« Le plus léger d'abord » et « Le plus lourd d'abord » sont aussi disponibles).",
+        "Général → « Ce que vous avez déjà » : activez cette case pour afficher en avant vos fichiers déjà présents sur votre TorBox ou votre AllDebrid.",
+        "Général → « Mode discret » : masque les messages « aucune source trouvée » pour garder la liste des liens propre dans Nuvio.",
+        "Filtres → « Masquer ce qui n'est pas encore sorti » : décochez cette case si vous regardez des avant-premières.",
       ],
     },
     {
       title: "Enregistrement automatique",
       detail:
-        "Chaque changement est enregistré automatiquement par Lumio. Votre lien de manifest ne change pas : il est lié au profil, pas à ses réglages ; rien à réinstaller dans Nuvio, l'adresse déjà installée reste la bonne.",
+        "Chaque changement est enregistré automatiquement par Lumio. Votre lien d'installation ne change pas : rien à réinstaller dans Nuvio, l'adresse déjà configurée reste la bonne.",
     },
     {
       title: "Ce que ce réglage ne fait pas",
@@ -179,7 +180,7 @@ const VOSTFR_TUTORIAL: ProviderGuide = {
   signupLabel: "Ouvrir Lumio",
   keyUrl: "https://mylumio.tv/configure",
   keyLabel: "Ouvrir la configuration Lumio",
-  note: "Réglage de profil, hors assistant : l'assistant ne coche aucune langue à votre place, il installe le lien du profil Lumio que vous avez créé (voir le tutoriel Profil Lumio). Le choix des langues se fait une fois, chez Lumio, et vaut pour toutes vos recherches de sources dans Nuvio.",
+  note: "Réglage de profil, hors assistant : l'assistant ne coche aucune langue à votre place, il installe le lien du profil Lumio que vous avez créé (voir le tutoriel Profil Lumio). Le choix des langues se fait une fois chez Lumio et vaut immédiatement pour toutes vos recherches dans Nuvio.",
 };
 
 type TutorialImportance = "essential" | "choice" | "recommended" | "optional";

@@ -13,6 +13,8 @@
  * l'assistant, avec les clés de métadonnées et les catalogues français.
  */
 
+import { aioConfigUuid } from "@/lib/aio-update";
+import { normaliseBingecatManifestUrl } from "@/lib/bingecat";
 import { upgradeCometManifestUrl } from "@/lib/manifest-urls";
 import { PROVIDER_GUIDES } from "@/lib/provider-guides";
 
@@ -33,6 +35,11 @@ export interface FocaleAddon {
    * pour les addons dont l'hôte dépend du compte de l'utilisateur.
    */
   host?: string;
+  /**
+   * Hôtes connus pour les addons à manifest fourni (ex. mylumio.tv, bingecat.com),
+   * reconnus en plus du nom même si le profil utilisateur porte un nom personnalisé.
+   */
+  knownHosts?: readonly string[];
   description: string;
   needs: AddonKeyNeeds;
   /** Libellé du champ de lien, pour les addons à manifest fourni. */
@@ -103,6 +110,7 @@ export const FOCALE_ADDONS: readonly FocaleAddon[] = [
   {
     id: "bingecat",
     name: "Bingecat",
+    knownHosts: ["bingecat.com"],
     description:
       "Recommandations personnelles : « Pour vous » se remplit à partir de votre historique Bingecat.",
     needs: { debrid: false, tmdb: false, manifestUrl: true },
@@ -114,16 +122,18 @@ export const FOCALE_ADDONS: readonly FocaleAddon[] = [
   {
     id: "lumio",
     name: "Lumio",
+    knownHosts: ["mylumio.tv"],
     description: "Vos sources réglées chez Lumio, avec ses préférences francophones.",
     needs: { debrid: false, tmdb: false, manifestUrl: true },
-    manifestLabel: "Lien de manifest Lumio",
+    manifestLabel: "Lien d'installation Lumio",
     manifestHint:
-      "Sur Lumio, ouvrez la configuration de votre profil et copiez le lien de manifest.",
+      "Sur mylumio.tv, ouvrez Installation → Nuvio et copiez le « Lien d'installation » (https://mylumio.tv/…/manifest.json).",
     manifestLink: { url: PROVIDER_GUIDES.lumio.keyUrl, label: PROVIDER_GUIDES.lumio.keyLabel },
   },
   {
     id: "streamfusion",
     name: "StreamFusion",
+    knownHosts: ["streamfusion.stremio-epsilon.ca"],
     description: "Votre configuration StreamFusion, telle que vous l'avez réglée.",
     needs: { debrid: false, tmdb: false, manifestUrl: true },
     manifestLabel: "Lien de manifest StreamFusion",
@@ -159,19 +169,33 @@ export function addonHost(url: string): string {
 }
 
 /**
- * Vrai quand le profil contient déjà cet addon. La comparaison se fait sur
- * l'hôte du manifest, ou sur le nom quand l'hôte dépend du compte de
- * l'utilisateur (Lumio, StreamFusion).
+ * Ligne d'addon déjà installée correspondant à cet addon du pack, ou `null`.
+ * La comparaison se fait sur `host`, ou sur `knownHosts` / le nom quand l'hôte
+ * peut varier d'un utilisateur à l'autre (Lumio, StreamFusion, Bingecat).
+ */
+export function findInstalledAddonRow(
+  addon: FocaleAddon,
+  installed: readonly InstalledAddon[],
+): InstalledAddon | null {
+  if (addon.host) {
+    return installed.find((row) => addonHost(row.url) === addon.host) ?? null;
+  }
+  if (addon.knownHosts && addon.knownHosts.length > 0) {
+    const byHost = installed.find((row) => addon.knownHosts!.includes(addonHost(row.url)));
+    if (byHost) return byHost;
+  }
+  const name = addon.name.trim().toLowerCase();
+  return installed.find((row) => row.name.trim().toLowerCase() === name) ?? null;
+}
+
+/**
+ * Vrai quand le profil contient déjà cet addon.
  */
 export function isAddonInstalled(
   addon: FocaleAddon,
   installed: readonly InstalledAddon[],
 ): boolean {
-  if (addon.host) {
-    return installed.some((row) => addonHost(row.url) === addon.host);
-  }
-  const name = addon.name.trim().toLowerCase();
-  return installed.some((row) => row.name.trim().toLowerCase() === name);
+  return findInstalledAddonRow(addon, installed) !== null;
 }
 
 /** Addons du pack déjà en place, puis ceux qui manquent, dans l'ordre du catalogue. */
@@ -302,4 +326,83 @@ export function storedDebridKey(
     if (key) return { provider, label, key };
   }
   return null;
+}
+
+/** Ensemble des clés déjà enregistrées dans un profil Nuvio existant. */
+export interface StoredProfileKeys {
+  tmdbKey: string;
+  mdblistKey: string;
+  torboxKey: string;
+  realdebridKey: string;
+  premiumizeKey: string;
+}
+
+/** Extrait toutes les clés stockées dans le profil pour pré-remplir le configurateur. */
+export function storedProfileKeys(
+  credentials: Readonly<Record<string, string>>,
+): StoredProfileKeys {
+  return {
+    tmdbKey: credentials.tmdb?.trim() ?? "",
+    mdblistKey: credentials.mdblist?.trim() ?? "",
+    torboxKey: credentials["debrid:torbox"]?.trim() ?? "",
+    realdebridKey: credentials["debrid:realdebrid"]?.trim() ?? "",
+    premiumizeKey: credentials["debrid:premiumize"]?.trim() ?? "",
+  };
+}
+
+/** Addons personnels et options déjà en place sur un profil Nuvio existant. */
+export interface ExtractedProfileAddons {
+  aioMetadataUrl: string;
+  lumioManifestUrl: string;
+  streamFusionManifestUrl: string;
+  bingecatManifestUrl: string;
+  hasLoostream: boolean;
+  hasUwuFr: boolean;
+}
+
+/**
+ * Retrouve les liens personnalisés (AIO Metadata, Lumio, StreamFusion, Bingecat)
+ * et addons optionnels déjà installés sur un profil, afin de les reprendre sans
+ * ressaisie lorsqu'un utilisateur relance le configurateur sur un profil existant.
+ */
+export function extractProfileAddons(
+  installed: readonly InstalledAddon[],
+): ExtractedProfileAddons {
+  const byId = (id: string) => {
+    const addon = FOCALE_ADDONS.find((entry) => entry.id === id);
+    return addon ? findInstalledAddonRow(addon, installed) : null;
+  };
+
+  const aioRow = aioConfigUuid(installed)
+    ? installed.find(
+        (row) =>
+          addonHost(row.url) === "aiometadata.elfhosted.com" &&
+          /\/stremio\/[A-Za-z0-9-]{8,}\//.test(row.url),
+      ) ?? null
+    : null;
+
+  return {
+    aioMetadataUrl: aioRow?.url.trim() ?? "",
+    lumioManifestUrl: byId("lumio")?.url.trim() ?? "",
+    streamFusionManifestUrl: byId("streamfusion")?.url.trim() ?? "",
+    bingecatManifestUrl: byId("bingecat")?.url.trim() ?? "",
+    hasLoostream: byId("loostream") !== null,
+    hasUwuFr: byId("uwu-fr") !== null,
+  };
+}
+
+/**
+ * URL Bingecat à utiliser lors d'une mise à jour des collections : le nouveau
+ * lien saisi prime, sinon celui déjà installé dans le profil est conservé afin
+ * de ne jamais effacer les rangées « Pour vous ».
+ */
+export function resolveBingecatUrlForUpdate(
+  overrideUrl: string,
+  installed: readonly InstalledAddon[],
+): string {
+  const explicit = normaliseBingecatManifestUrl(overrideUrl);
+  if (explicit) return explicit;
+  const bingecatAddon = FOCALE_ADDONS.find((addon) => addon.id === "bingecat");
+  const existingRow = bingecatAddon ? findInstalledAddonRow(bingecatAddon, installed) : null;
+  return existingRow ? normaliseBingecatManifestUrl(existingRow.url) : "";
 }

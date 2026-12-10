@@ -255,7 +255,14 @@ export function HomeFinalCta() {
         </div>
       </div>
 
-      <NuvioConfiguratorModal isOpen={configOpen} onClose={() => setConfigOpen(false)} />
+      <NuvioConfiguratorModal
+        isOpen={configOpen}
+        onClose={() => setConfigOpen(false)}
+        onSwitchToUpdate={() => {
+          setConfigOpen(false);
+          setUpdateOpen(true);
+        }}
+      />
       <CollectionsUpdateModal isOpen={updateOpen} onClose={() => setUpdateOpen(false)} />
     </>
   );

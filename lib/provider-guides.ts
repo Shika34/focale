@@ -239,52 +239,59 @@ export const PROVIDER_GUIDES: Record<
     note: "Nuvio intègre Premiumize nativement (Services connectés) : sa clé est déposée dans votre profil et alimente aussi Torrentio et Comet. UwU-FR ne sait pas débrider avec Premiumize : il sera installé sans débrideur si c'est votre seule clé.",
   },
   lumio: {
-    question: "Avez-vous déjà un compte Lumio et son URL de manifest ?",
+    question: "Avez-vous déjà un profil Lumio et son lien d'installation ?",
     steps: [
       {
         title: "Créer un profil (Nom)",
-        detail: "Ouvrez mylumio.tv/configure : sur l'écran « Qui regarde ? », créez un nouveau profil. L'assistant Lumio suit 5 étapes : Nom, Comptes, Lecture, Accueil et Installer. À l'étape « Nom », saisissez un nom (ou choisissez une suggestion) et réglez si besoin la « Limite d'âge ».",
+        detail:
+          "Ouvrez mylumio.tv/configure : Lumio démarre sur « Un nouvel écran. » (ou sur « Qui regarde ? » si vous avez déjà un profil). L'assistant suit 5 étapes : Nom, Comptes, Lecture, Accueil et Installer. Saisissez un nom (ex. Salon, Chambre, Téléphone, Enfants) et réglez si besoin la « Limite d'âge » (Aucune, 10, 12 ou 16 ans). Le bouton « Se connecter » (Google, Discord ou e-mail, sans mot de passe) permet de retrouver vos profils sur tous vos appareils.",
       },
       {
         title: "Relier votre débrideur (Comptes)",
-        detail: "À l'étape « Comptes », reliez votre abonnement AllDebrid, TorBox ou Debrid-Link :",
+        detail:
+          "À l'étape « Comptes », cliquez sur « Connecter un débrideur », puis choisissez AllDebrid, TorBox ou Debrid-Link (si un compte est déjà relié sur un autre profil Lumio, il est partagé automatiquement) :",
         bullets: [
-          "Par code PIN : cliquez sur « Ouvrir la page TorBox » ou « Ouvrir la page AllDebrid », vérifiez le code puis validez.",
-          "Par clé API : cliquez sur « Saisir la clé API à la place », collez votre clé (torbox.app/settings pour TorBox, alldebrid.fr/apikeys pour AllDebrid) puis cliquez sur « Vérifier la clé ».",
+          "Par code PIN (TorBox et AllDebrid) : cliquez sur « Ouvrir la page TorBox » ou « Ouvrir la page AllDebrid », vérifiez le code puis validez.",
+          "Par clé API (TorBox, AllDebrid ou Debrid-Link) : cliquez sur « Saisir la clé API à la place », collez votre clé puis cliquez sur « Vérifier la clé ».",
         ],
       },
       {
         title: "Choisir votre style de lecture (Lecture)",
-        detail: "À l'étape « Lecture », choisissez le style qui correspond à vos habitudes (vous pourrez ensuite ajuster l'affichage Direct, Netflix, Compact ou Détaillé depuis l'onglet « Lecture ») :",
+        detail:
+          "À l'étape « Lecture », choisissez le style qui correspond à vos habitudes (vous pourrez ensuite choisir l'affichage Direct, Netflix, Compact ou Détaillé depuis l'onglet « Lecture ») :",
         bullets: [
-          "L'Essentiel (Recommandé) : les 5 meilleures versions de chaque qualité.",
-          "Zen : choisissez la résolution, Lumio lance la meilleure version.",
-          "Cinéphile : la meilleure image et le meilleur son en tête (4K, HDR, REMUX, Atmos).",
-          "Nomade : des fichiers légers (4 Go au plus) qui démarrent vite partout.",
+          "L'Essentiel (Recommandé) : les meilleures versions de chaque film, dans votre langue.",
+          "Zen : vous choisissez la qualité, Lumio lance le bon fichier.",
+          "Cinéphile : la plus belle image et le meilleur son en premier (4K, HDR, REMUX, Atmos).",
+          "Nomade : des fichiers légers qui démarrent vite partout (téléphone, train).",
         ],
       },
       {
         title: "Choisir votre accueil (Accueil)",
-        detail: "À l'étape « Accueil », sélectionnez des rangées proposées par Lumio, ou cliquez sur « Pas de catalogue pour l'instant » si vous préférez garder uniquement les collections Focale.",
+        detail:
+          "À l'étape « Accueil », cliquez sur « Pas de catalogue pour l'instant » si vous préférez garder uniquement l'écran d'accueil Focale sans doublons, ou choisissez un modèle Lumio (Grand écran, Ciné-club ou En famille) et activez ou non « Recherche Lumio ».",
       },
       {
-        title: "Vérifier les Réglages avancés (conseillé)",
-        detail: "Une fois le profil créé, ouvrez les « Réglages avancés » (Général, Image, Son et langues, Filtres, Classement, Profil) : chaque changement est enregistré automatiquement. Deux réglages sont particulièrement utiles :",
+        title: "Ajuster les réglages utiles dans le menu (conseillé)",
+        detail:
+          "Une fois le profil créé, ouvrez le menu (en haut à gauche) puis la section « Lecture » (ou la barre « Rechercher un réglage »). Chaque changement est enregistré automatiquement :",
         bullets: [
-          "Général : activez « Ce que vous avez déjà », sinon Lumio ignore les fichiers déjà présents sur votre TorBox ou votre AllDebrid.",
+          "Général : activez « Ce que vous avez déjà » pour voir vos fichiers personnels TorBox ou AllDebrid, et activez « Mode discret » pour masquer les messages « aucune source trouvée » dans Nuvio.",
           "Filtres : décochez « Masquer ce qui n'est pas encore sorti » si vous regardez des avant-premières.",
+          "Son et langues : ajoutez « + VOSTFR » si vous regardez aussi en version originale sous-titrée.",
         ],
       },
       {
-        title: "Copier le lien du manifest (Installer)",
-        detail: "À l'étape « Installer » puis sur la page « Installation » (ou depuis la « Vue d'ensemble »), cliquez sur « Copier le lien », puis collez cette adresse dans le champ Lumio de l'assistant.",
+        title: "Copier le lien d'installation Nuvio (Installer)",
+        detail:
+          "À l'étape « Installer » puis dans l'onglet « Installation », sélectionnez l'application « Nuvio » et copiez le « Lien d'installation » (de la forme https://mylumio.tv/…/manifest.json), ou cliquez sur « Copier le lien » depuis la « Vue d'ensemble ». N'utilisez pas « Relier mon compte » dans Lumio si vous souhaitez garder l'écran d'accueil Focale intact.",
       },
     ],
     signupUrl: "https://mylumio.tv/configure",
     signupLabel: "Ouvrir Lumio",
     keyUrl: "https://mylumio.tv/configure",
     keyLabel: "Configurer mon profil Lumio",
-    note: "Votre lien de manifest est personnel : c'est lui qui active votre débrideur et vos préférences de langues dans Nuvio. Dans Lumio, changer de style de lecture conserve vos langues et vos comptes.",
+    note: "Votre lien d'installation est personnel : c'est lui qui relie votre débrideur et vos préférences de langues dans Nuvio. Dans le nouveau Lumio, chaque modification dans le menu (langues, style, affichage, mode discret) s'applique aussitôt sans avoir à recopier le lien.",
   },
   streamfusion: {
     question: "Avez-vous déjà un lien de manifest StreamFusion ?",

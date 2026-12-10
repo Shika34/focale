@@ -192,6 +192,10 @@ export function HeroSection() {
       <NuvioConfiguratorModal
         isOpen={configModalOpen}
         onClose={() => setConfigModalOpen(false)}
+        onSwitchToUpdate={() => {
+          setConfigModalOpen(false);
+          setUpdateModalOpen(true);
+        }}
       />
 
       <CollectionsUpdateModal

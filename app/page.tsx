@@ -88,16 +88,16 @@ const FOUR_STEPS = [
 
 const LUMIO_POINTS = [
   {
-    title: "Un addon, pas un catalogue",
-    body: "Lumio ne stocke rien : il branche votre débrideur (TorBox, AllDebrid ou Debrid-Link) sur Nuvio et trouve les meilleurs flux triés pour la VF et la VOSTFR.",
+    title: "Un addon rapide, taillé pour la VF et la VOSTFR",
+    body: "Lumio ne stocke rien : il branche votre débrideur (AllDebrid, TorBox ou Debrid-Link) sur Nuvio et trouve les meilleurs liens pré-indexés, triés selon vos langues préférées.",
   },
   {
     title: "Ce que votre profil Lumio décide",
-    body: "Vos langues préférées, votre style de visionnage (L'Essentiel, Zen, Cinéphile ou Nomade), l'accès à « Ce que vous avez déjà » sur TorBox/AllDebrid et la présentation des liens.",
+    body: "Votre style de lecture (L'Essentiel, Zen, Cinéphile ou Nomade), l'affichage (Direct, Netflix, Compact ou Détaillé), le Mode discret et l'accès à « Ce que vous avez déjà » sur TorBox ou AllDebrid.",
   },
   {
-    title: "Pourquoi un lien à copier à l'étape 3",
-    body: "Votre profil Lumio vit sur mylumio.tv et produit une adresse personnelle en /manifest.json. L'assistant vérifie qu'elle répond bien, puis l'installe dans Nuvio.",
+    title: "Lien d'installation à copier à l'étape 3",
+    body: "Sur mylumio.tv, dans Installation → Nuvio, copiez le « Lien d'installation » (/manifest.json) pour garder vos rubriques Focale intactes. Chaque réglage modifié ensuite chez Lumio s'applique aussitôt.",
   },
 ];
 

@@ -18,7 +18,7 @@
  * (`{"isPremium":true,"premiumUntil":1792448800}`) alors que l'exemple de la
  * documentation le montre entre guillemets : les deux formes sont acceptées.
  * Un compte premium sans date de fin connue (champ absent, `null` ou zéro)
- * reste un compte actif — c'est la seule chose que vérifient les autres
+ * reste un compte actif : c'est la seule chose que vérifient les autres
  * clients (Torrentio, Comet, JDownloader) ; exiger une date faisait passer des
  * comptes actifs pour des comptes sans abonnement.
  *

@@ -3,14 +3,18 @@ import { describe, expect, it } from "vitest";
 import {
   addonHost,
   addonsNeedingManifestUrl,
+  extractProfileAddons,
+  findInstalledAddonRow,
   findRetiredAddons,
   findUpgradableAddons,
   FOCALE_ADDONS,
   isAddonInstalled,
   neededKeys,
+  resolveBingecatUrlForUpdate,
   RETIRED_ADDONS,
   splitFocaleAddons,
   storedDebridKey,
+  storedProfileKeys,
   storedTmdbKey,
 } from "@/lib/focale-addons";
 
@@ -53,6 +57,21 @@ describe("isAddonInstalled", () => {
   it("reconnaît Lumio sur son nom : son hôte dépend du compte de l'utilisateur", () => {
     expect(isAddonInstalled(lumio, installedPack)).toBe(true);
     expect(isAddonInstalled(lumio, [])).toBe(false);
+  });
+
+  it("reconnaît aussi Lumio, StreamFusion et Bingecat sur leur hôte connu même avec un nom personnalisé", () => {
+    const streamfusion = FOCALE_ADDONS.find((addon) => addon.id === "streamfusion")!;
+    const bingecat = FOCALE_ADDONS.find((addon) => addon.id === "bingecat")!;
+    const renamed = [
+      { name: "Lumio · Salon", url: "https://mylumio.tv/abc123/manifest.json" },
+      { name: "StreamFusion | FR", url: "https://streamfusion.stremio-epsilon.ca/xyz/manifest.json" },
+      { name: "AI Cat", url: "https://bingecat.com/stremio/uid-42/manifest.json" },
+    ];
+
+    expect(isAddonInstalled(lumio, renamed)).toBe(true);
+    expect(isAddonInstalled(streamfusion, renamed)).toBe(true);
+    expect(isAddonInstalled(bingecat, renamed)).toBe(true);
+    expect(findInstalledAddonRow(lumio, renamed)?.url).toBe("https://mylumio.tv/abc123/manifest.json");
   });
 });
 
@@ -223,5 +242,79 @@ describe("findUpgradableAddons", () => {
     expect(upgrades[0].newUrl).not.toBe(oldComet);
 
     expect(findUpgradableAddons([{ name: "Comet", url: newComet }])).toEqual([]);
+  });
+});
+
+describe("extractProfileAddons", () => {
+  it("reprend les liens personnalisés et options déjà en place sur un profil existant", () => {
+    const extracted = extractProfileAddons([
+      { name: "AIO Metadata", url: "https://aiometadata.elfhosted.com/stremio/abc-uuid/manifest.json" },
+      { name: "Lumio · Salon", url: "https://mylumio.tv/token99/manifest.json" },
+      { name: "StreamFusion", url: "https://streamfusion.stremio-epsilon.ca/u1/manifest.json" },
+      { name: "AI Cat", url: "https://bingecat.com/stremio/bc-1/manifest.json" },
+      { name: "Loostream", url: "https://loostream.nipva.com/cfg/manifest.json" },
+      { name: "UwU-FR", url: "https://uwu.creepso.com/cfg/manifest.json" },
+    ]);
+
+    expect(extracted).toEqual({
+      aioMetadataUrl: "https://aiometadata.elfhosted.com/stremio/abc-uuid/manifest.json",
+      lumioManifestUrl: "https://mylumio.tv/token99/manifest.json",
+      streamFusionManifestUrl: "https://streamfusion.stremio-epsilon.ca/u1/manifest.json",
+      bingecatManifestUrl: "https://bingecat.com/stremio/bc-1/manifest.json",
+      hasLoostream: true,
+      hasUwuFr: true,
+    });
+  });
+
+  it("ignore l'instance publique AIO Metadata sans UUID personnel", () => {
+    const extracted = extractProfileAddons([
+      { name: "AIO Metadata", url: "https://aiometadata.elfhosted.com/manifest.json" },
+    ]);
+
+    expect(extracted.aioMetadataUrl).toBe("");
+    expect(extracted.hasLoostream).toBe(false);
+    expect(extracted.hasUwuFr).toBe(false);
+  });
+});
+
+describe("storedProfileKeys", () => {
+  it("extrait toutes les clés stockées dans le profil en retirant les espaces", () => {
+    expect(
+      storedProfileKeys({
+        tmdb: "  tmdb-1  ",
+        mdblist: " mdb-2 ",
+        "debrid:torbox": " tb-3 ",
+        "debrid:realdebrid": "",
+        "debrid:premiumize": "pm-4",
+      }),
+    ).toEqual({
+      tmdbKey: "tmdb-1",
+      mdblistKey: "mdb-2",
+      torboxKey: "tb-3",
+      realdebridKey: "",
+      premiumizeKey: "pm-4",
+    });
+  });
+});
+
+describe("resolveBingecatUrlForUpdate", () => {
+  const existing = [
+    { name: "AI Cat", url: "https://bingecat.com/stremio/existing-id/manifest.json" },
+  ];
+
+  it("conserve l'URL Bingecat déjà installée si aucun nouveau lien n'est saisi", () => {
+    expect(resolveBingecatUrlForUpdate("", existing)).toBe(
+      "https://bingecat.com/stremio/existing-id/manifest.json",
+    );
+  });
+
+  it("privilégie le nouveau lien saisi quand il est fourni", () => {
+    expect(
+      resolveBingecatUrlForUpdate("https://bingecat.com/stremio/new-id/manifest.json", existing),
+    ).toBe("https://bingecat.com/stremio/new-id/manifest.json");
+  });
+
+  it("renvoie vide quand Bingecat n'est ni installé ni saisi", () => {
+    expect(resolveBingecatUrlForUpdate("", installedPack)).toBe("");
   });
 });

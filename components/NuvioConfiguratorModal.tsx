@@ -11,8 +11,6 @@ import {
   CheckCircle2,
   AlertCircle,
   ExternalLink,
-  Eye,
-  EyeOff,
   Lock,
   Loader2,
   Tv,
@@ -28,7 +26,6 @@ import { SITE } from "@/lib/site";
 import {
   MAX_PROFILES,
   NuvioApi,
-  type NuvioProfile,
   authErrorMessage,
   profileTargetIssue,
   validateNuvioCredentials,
@@ -50,22 +47,46 @@ import {
 import {
   checkAlldebridKey,
   checkPremiumizeKey,
-  type DebridKeyCheck,
 } from "@/lib/debrid-key-test";
 import { PROVIDER_GUIDES, type ProviderGuide } from "@/lib/provider-guides";
 import { preflightManifests } from "@/lib/manifest-preflight";
-import { addonHost, FOCALE_ADDONS, RETIRED_ADDONS } from "@/lib/focale-addons";
+import {
+  addonHost,
+  extractProfileAddons,
+  FOCALE_ADDONS,
+  RETIRED_ADDONS,
+  storedProfileKeys,
+} from "@/lib/focale-addons";
 import type { AddonsSnapshot } from "@/lib/addons-backup";
 import { AddonsUndoPanel } from "@/components/AddonsUndoPanel";
+import {
+  DebridKeyTest,
+  formatFrenchList,
+  ManifestVerifyControl,
+  PasswordInput,
+  useNuvioProfilesLoader,
+} from "@/components/nuvio-modal-shared";
 
 interface NuvioConfiguratorModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Bascule directe vers la fenêtre de mise à jour rapide pour un profil déjà configuré. */
+  onSwitchToUpdate?: () => void;
 }
 
 type ViewState = "form" | "installing" | "success";
 type WizardStep = 1 | 2 | 3 | 4;
 
+
+/** Débrideurs configurables à l'étape 2, dans l'ordre d'affichage des pilules. */
+const DEBRID_TABS = [
+  { id: "torbox", label: "TorBox", badge: "Recommandé" },
+  { id: "alldebrid", label: "AllDebrid", badge: "FR" },
+  { id: "realdebrid", label: "Real-Debrid" },
+  { id: "premiumize", label: "Premiumize" },
+] as const;
+
+type DebridTabId = (typeof DEBRID_TABS)[number]["id"];
 
 interface GuideFieldProps {
   label: string;
@@ -76,6 +97,8 @@ interface GuideFieldProps {
   guide: ProviderGuide;
   /** Champ masqué (clés API). */
   secret?: boolean;
+  /** Badge discret optionnel à côté du titre. */
+  badge?: string;
   /** Contenu additionnel affiché sous le champ une fois la question répondue. */
   children?: ReactNode;
 }
@@ -148,12 +171,6 @@ function DirectKeyLink({ guide }: { guide: ProviderGuide }) {
       <ExternalLink className="w-3.5 h-3.5" />
     </a>
   );
-}
-
-/** Énumération française : « a », « a et b », « a, b et c ». */
-function formatFrenchList(items: string[]): string {
-  if (items.length <= 1) return items[0] ?? "";
-  return `${items.slice(0, -1).join(", ")} et ${items[items.length - 1]}`;
 }
 
 /** Tutoriel pas à pas : création du compte puis récupération de la clé. */
@@ -235,115 +252,6 @@ function GuidePanel({
   );
 }
 
-/**
- * Contrôle réseau d'un lien de manifest saisi par l'utilisateur (Lumio,
- * StreamFusion, Bingecat, ou AIO Metadata en saisie manuelle).
- */
-function ManifestVerifyControl({
-  name,
-  rawUrl,
-  resolveUrl,
-  invalidMessage,
-  allowCopy = false,
-}: {
-  name: string;
-  rawUrl: string;
-  resolveUrl: (raw: string) => string;
-  invalidMessage: string;
-  allowCopy?: boolean;
-}) {
-  const [checked, setChecked] = useState<{
-    raw: string;
-    status: "checking" | "verified" | "error";
-    url?: string;
-    error?: string;
-  } | null>(null);
-  const [copied, setCopied] = useState(false);
-  const seqRef = useRef(0);
-
-  const trimmed = rawUrl.trim();
-  const active = checked?.raw === trimmed ? checked : null;
-
-  if (!trimmed) return null;
-
-  const verify = async () => {
-    const resolved = resolveUrl(trimmed);
-    if (!resolved) {
-      setChecked({ raw: trimmed, status: "error", error: invalidMessage });
-      return;
-    }
-
-    const seq = ++seqRef.current;
-    setChecked({ raw: trimmed, status: "checking" });
-
-    try {
-      const { ready, failed } = await preflightManifests([{ name, url: resolved }]);
-      if (seqRef.current !== seq) return;
-      if (ready.length > 0) {
-        setChecked({ raw: trimmed, status: "verified", url: resolved });
-      } else {
-        const reason = failed[0]?.reason;
-        setChecked({
-          raw: trimmed,
-          status: "error",
-          error: reason
-            ? `Impossible de valider ce lien ${name} (${reason}). Vérifiez que vous avez copié l'adresse complète du manifest.`
-            : `Impossible de valider ce lien ${name}. Vérifiez que vous avez copié l'adresse complète du manifest.`,
-        });
-      }
-    } catch {
-      if (seqRef.current !== seq) return;
-      setChecked({
-        raw: trimmed,
-        status: "error",
-        error: `La vérification du lien ${name} a échoué. Vérifiez votre connexion, puis réessayez.`,
-      });
-    }
-  };
-
-  return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={verify}
-          disabled={active?.status === "checking"}
-          className="inline-flex min-h-[40px] items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-sage-300 bg-sage-500/10 border border-sage-500/30 hover:bg-sage-500/20 disabled:opacity-60 disabled:cursor-wait focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sage-400/70 transition-colors"
-        >
-          {active?.status === "checking" && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-          <span>
-            {active?.status === "checking" ? "Vérification…" : `Vérifier mon lien ${name}`}
-          </span>
-        </button>
-        {allowCopy && active?.status === "verified" && active.url && (
-          <button
-            type="button"
-            onClick={() => {
-              navigator.clipboard.writeText(active.url!).then(() => {
-                setCopied(true);
-                setTimeout(() => setCopied(false), 2000);
-              });
-            }}
-            className="min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold text-gold-300 bg-gold-500/10 border border-gold-500/30 hover:bg-gold-500/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
-          >
-            {copied ? "Copié !" : "Copier le lien"}
-          </button>
-        )}
-      </div>
-      {active?.status === "verified" && active.url && (
-        <p role="status" className="text-xs text-sage-300 break-all">
-          Lien {name} validé : {active.url}
-        </p>
-      )}
-      {active?.status === "error" && active.error && (
-        <p role="alert" className="text-xs text-red-300 leading-relaxed">
-          {active.error}
-        </p>
-      )}
-    </div>
-  );
-}
-
 interface AioMetadataFieldProps {
   value: string;
   onChange: (value: string) => void;
@@ -365,7 +273,6 @@ function AioMetadataField({
   const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [manual, setManual] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const [copied, setCopied] = useState(false);
   // En saisie manuelle, on garde l'input ouvert pendant la frappe au lieu de
   // basculer sur l'écran « Configuration prête » dès le premier caractère.
@@ -389,19 +296,30 @@ function AioMetadataField({
   return (
     <div className="p-4 rounded-2xl bg-surface-elevated/70 border border-surface-border/50 space-y-3">
       <div>
-        <div className="text-sm font-bold text-mist-100 flex items-center gap-2">
+        <div className="text-sm font-bold text-mist-100 flex flex-wrap items-center gap-2">
           <Key className="w-4 h-4 text-gold-400" />
           <span>AIO Metadata</span>
+          {generated && (
+            <span className="inline-flex items-center gap-1 rounded-full border border-sage-500/35 bg-sage-500/15 px-2 py-0.5 text-[11px] font-semibold text-sage-300">
+              <CheckCircle2 className="w-3 h-3" />
+              <span>Prêt</span>
+            </span>
+          )}
         </div>
         <p className="text-xs text-mist-400 mt-1 leading-relaxed">
           Catalogues, affiches et métadonnées FR, créés avec vos clés TMDB / TVDB / MDBList.
-          Choisissez un mot de passe de protection, puis cliquez sur « Créer ma
-          configuration AIO Metadata » : elle est créée avec les clés saisies à
-          l&apos;étape 2.
+          {!generated && (
+            <>
+              {" "}
+              Choisissez un mot de passe de protection, puis cliquez sur « Créer ma
+              configuration AIO Metadata » : elle est créée avec les clés saisies à
+              l&apos;étape 2.
+            </>
+          )}
         </p>
       </div>
 
-      {!manual && (
+      {!manual && !generated && (
         <div className="space-y-2 p-4 rounded-2xl bg-gold-950/25 border border-gold-500/30">
           <label
             htmlFor={passwordInputId}
@@ -410,30 +328,16 @@ function AioMetadataField({
             <Lock className="w-3.5 h-3.5 text-gold-400" />
             <span>Mot de passe de protection AIO Metadata</span>
           </label>
-          <div className="relative">
-            <input
-              id={passwordInputId}
-              type={showPassword ? "text" : "password"}
-              name="aio-protection-password"
-              autoComplete="new-password"
-              value={password}
-              onChange={(e) => onPasswordChange(e.target.value)}
-              placeholder="6 caractères minimum"
-              className="w-full pl-3.5 pr-11 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm placeholder-mist-500 focus:border-gold-500 focus:outline-hidden"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((current) => !current)}
-              aria-label={
-                showPassword
-                  ? "Masquer le mot de passe AIO Metadata"
-                  : "Afficher le mot de passe AIO Metadata"
-              }
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-lg text-mist-400 hover:text-mist-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70"
-            >
-              {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
-          </div>
+          <PasswordInput
+            id={passwordInputId}
+            name="aio-protection-password"
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => onPasswordChange(e.target.value)}
+            placeholder="6 caractères minimum"
+            revealLabel="Afficher le mot de passe AIO Metadata"
+            hideLabel="Masquer le mot de passe AIO Metadata"
+          />
           <p className="text-xs text-mist-400 leading-relaxed">
             Il protège votre configuration AIO Metadata et servira à la modifier plus
             tard : notez-le. C&apos;est un mot de passe différent de celui de votre
@@ -560,19 +464,18 @@ function GuideField({
   onChange,
   guide,
   secret = false,
+  badge,
   children,
 }: GuideFieldProps) {
   const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
-  // Si une valeur est déjà saisie (retour depuis une étape suivante), on
-  // rouvre directement le champ au lieu de reposer la question « Oui / Non ».
-  const [answer, setAnswer] = useState<"unset" | "yes" | "no">(() =>
-    value.trim() ? "yes" : "unset",
-  );
+  const [answer, setAnswer] = useState<"unset" | "yes" | "no">("unset");
   const [guideOpen, setGuideOpen] = useState(false);
-  const [revealed, setRevealed] = useState(false);
-  const showGuide = guideOpen || answer === "no";
   const filled = value.trim().length > 0;
+  // Si une valeur est déjà saisie ou reprise du profil existant, le champ
+  // reste directement ouvert sans reposer la question « Oui / Non ».
+  const effectiveAnswer = filled ? "yes" : answer;
+  const showGuide = guideOpen || effectiveAnswer === "no";
 
   const openInputAndFocus = () => {
     setAnswer("yes");
@@ -585,11 +488,16 @@ function GuideField({
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
         <div>
           <label
-            htmlFor={answer === "yes" ? inputId : undefined}
+            htmlFor={effectiveAnswer === "yes" ? inputId : undefined}
             className="text-sm font-bold text-mist-100 flex flex-wrap items-center gap-2"
           >
             <Key className="w-4 h-4 text-gold-400 shrink-0" />
             <span>{label}</span>
+            {badge && (
+              <span className="rounded-full border border-gold-500/35 bg-gold-500/15 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.06em] text-gold-300">
+                {badge}
+              </span>
+            )}
             {filled && (
               <span className="inline-flex items-center gap-1 rounded-full border border-sage-500/35 bg-sage-500/15 px-2 py-0.5 text-[11px] font-semibold text-sage-300">
                 <CheckCircle2 className="w-3 h-3" />
@@ -599,7 +507,7 @@ function GuideField({
           </label>
           <p className="text-xs text-mist-400 mt-1 leading-relaxed">{description}</p>
         </div>
-        {answer !== "unset" && (
+        {effectiveAnswer !== "unset" && (
           <div className="flex flex-wrap items-center sm:flex-col sm:items-end gap-1 shrink-0">
             <GuideToggle open={guideOpen} onClick={() => setGuideOpen((current) => !current)} />
             {!showGuide && <DirectKeyLink guide={guide} />}
@@ -607,7 +515,7 @@ function GuideField({
         )}
       </div>
 
-      {answer === "unset" && (
+      {effectiveAnswer === "unset" && (
         <AccountQuestion
           question={guide.question}
           onAnswer={(hasAccount) => {
@@ -629,34 +537,36 @@ function GuideField({
         />
       )}
 
-      {answer === "yes" && (
+      {effectiveAnswer === "yes" && (
         <>
           {/* Le navigateur remplirait sinon ces champs avec l'identifiant du
               site : les clés et les liens ne sont pas des identifiants. */}
-          <div className="relative">
-            <input
-              ref={inputRef}
+          {secret ? (
+            <PasswordInput
+              inputRef={inputRef}
               id={inputId}
-              type={secret && !revealed ? "password" : "text"}
-              autoComplete={secret ? "new-password" : "off"}
+              autoComplete="new-password"
               spellCheck={false}
-              inputMode={secret ? undefined : "url"}
               value={value}
               onChange={(e) => onChange(e.target.value)}
               placeholder={placeholder}
-              className={`w-full pl-4 ${secret ? "pr-11" : "pr-4"} py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm placeholder-mist-500 focus:border-gold-500 focus:outline-hidden`}
+              revealLabel={`Afficher ${label}`}
+              hideLabel={`Masquer ${label}`}
             />
-            {secret && (
-              <button
-                type="button"
-                onClick={() => setRevealed((current) => !current)}
-                aria-label={revealed ? `Masquer ${label}` : `Afficher ${label}`}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-lg text-mist-400 hover:text-mist-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70"
-              >
-                {revealed ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            )}
-          </div>
+          ) : (
+            <input
+              ref={inputRef}
+              id={inputId}
+              type="text"
+              autoComplete="off"
+              spellCheck={false}
+              inputMode="url"
+              value={value}
+              onChange={(e) => onChange(e.target.value)}
+              placeholder={placeholder}
+              className="w-full px-4 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm placeholder-mist-500 focus:border-gold-500 focus:outline-hidden"
+            />
+          )}
           {children}
         </>
       )}
@@ -736,92 +646,22 @@ function AddonToggle({
   );
 }
 
-/**
- * Test d'une clé de débrideur, affiché sous le champ de saisie.
- *
- * Le test part du navigateur de l'utilisateur (voir `lib/debrid-key-test.ts`) :
- * il valide la clé et, si le débrideur refuse à cause de l'IP ou du pays, le dit
- * en français au lieu de laisser l'utilisateur découvrir le problème dans Nuvio.
- * Real-Debrid n'a pas de test : son API n'autorise pas les appels depuis un
- * navigateur (voir l'en-tête de `lib/debrid-key-test.ts`).
- */
-function DebridKeyTest({
-  apiKey,
-  label,
-  hint,
-  check,
-}: {
-  apiKey: string;
-  label: string;
-  /** Précision affichée sous le bouton, propre au débrideur. */
-  hint: string;
-  check: (apiKey: string) => Promise<DebridKeyCheck>;
-}) {
-  const [tested, setTested] = useState<{ key: string; check: DebridKeyCheck } | null>(null);
-  const [testing, setTesting] = useState(false);
-  const key = apiKey.trim();
-
-  // Un verdict ne vaut que pour la clé testée : la modifier le retire.
-  const result = tested?.key === key ? tested.check : null;
-
-  if (!key) {
-    return null;
-  }
-
-  const run = async () => {
-    setTesting(true);
-    setTested({ key, check: await check(key) });
-    setTesting(false);
-  };
-
-  const resultColor =
-    result?.status === "valid"
-      ? "text-sage-300"
-      : result?.status === "invalid"
-        ? "text-red-300"
-        : "text-gold-300";
-
-  return (
-    <div className="space-y-2">
-      <button
-        type="button"
-        onClick={run}
-        disabled={testing}
-        className="inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-surface-border bg-surface px-4 py-2 text-xs font-bold text-mist-200 hover:bg-surface-hover disabled:opacity-60 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
-      >
-        {testing ? (
-          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-        ) : (
-          <CheckCircle2 className="w-3.5 h-3.5 text-gold-400" />
-        )}
-        {testing ? "Vérification…" : `Tester ma clé ${label}`}
-      </button>
-      <p className="text-[11px] text-mist-500 leading-relaxed">
-        {hint} Votre clé n&apos;est envoyée qu&apos;à {label}.
-      </p>
-      {result && (
-        <p
-          role="status"
-          className={`text-[11px] leading-relaxed flex items-start gap-1.5 ${resultColor}`}
-        >
-          {result.status === "valid" ? (
-            <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-          ) : (
-            <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-          )}
-          <span>{result.message}</span>
-        </p>
-      )}
-    </div>
-  );
-}
-
-export function NuvioConfiguratorModal({ isOpen, onClose }: NuvioConfiguratorModalProps) {
+export function NuvioConfiguratorModal({
+  isOpen,
+  onClose,
+  onSwitchToUpdate,
+}: NuvioConfiguratorModalProps) {
   if (!isOpen) return null;
-  return <NuvioConfiguratorDialog onClose={onClose} />;
+  return <NuvioConfiguratorDialog onClose={onClose} onSwitchToUpdate={onSwitchToUpdate} />;
 }
 
-function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
+function NuvioConfiguratorDialog({
+  onClose,
+  onSwitchToUpdate,
+}: {
+  onClose: () => void;
+  onSwitchToUpdate?: () => void;
+}) {
   const [viewState, setViewState] = useState<ViewState>("form");
   const [step, setStep] = useState<WizardStep>(1);
 
@@ -874,15 +714,16 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
   /** Nom du profil Nuvio ciblé (existant ou à créer). */
   const [profileName, setProfileName] = useState("FOCALE");
   const [targetProfileName, setTargetProfileName] = useState("FOCALE");
-  /** Profils existants chargés pour les identifiants saisis à l'étape 1. */
-  const [loadedProfiles, setLoadedProfiles] = useState<{
-    email: string;
-    password: string;
-    profiles: NuvioProfile[];
-  } | null>(null);
-  const [loadingProfiles, setLoadingProfiles] = useState(false);
   const [profileMode, setProfileMode] = useState<"existing" | "new">("new");
-  const profilesFetchSeqRef = useRef(0);
+  /** Débrideur affiché à l'étape 2 (ou les 4 en même temps en mode multi). */
+  const [activeDebridTab, setActiveDebridTab] = useState<DebridTabId>("torbox");
+  const [showAllDebrids, setShowAllDebrids] = useState(false);
+  /** Résumé des éléments repris automatiquement depuis un profil déjà configuré. */
+  const [reusedProfileSummary, setReusedProfileSummary] = useState<{
+    profileName: string;
+    items: string[];
+  } | null>(null);
+  const prefilledProfileKeyRef = useRef<string>("");
   const profileNameRef = useRef(profileName);
   useEffect(() => {
     profileNameRef.current = profileName;
@@ -905,7 +746,6 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
   } | null>(null);
   /** Alerte à l'étape 3 si un mot de passe AIO Metadata est saisi sans avoir créé la config. */
   const [aioPendingWarning, setAioPendingWarning] = useState(false);
-  const [showNuvioPassword, setShowNuvioPassword] = useState(false);
   const sendingRef = useRef(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
@@ -982,89 +822,125 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
     return data.manifestUrl as string;
   };
 
-  /** Profils déjà chargés pour les identifiants actuellement saisis. */
-  const currentProfiles =
-    loadedProfiles && loadedProfiles.email === email.trim() && loadedProfiles.password === password
-      ? loadedProfiles.profiles
-      : null;
-
-  // Dès qu'un email valide et un mot de passe (6+ car.) sont saisis à l'étape 1,
-  // tente une connexion lecture seule (`login`, ne crée jamais de compte) pour
-  // récupérer les profils existants et permettre d'en choisir un ou d'en créer un.
-  useEffect(() => {
-    if (step !== 1) return;
-    const cleanEmail = email.trim();
-    if (validateNuvioCredentials(cleanEmail, password) !== null) return;
-    if (
-      loadedProfiles &&
-      loadedProfiles.email === cleanEmail &&
-      loadedProfiles.password === password
-    ) {
-      return;
-    }
-
-    const seq = ++profilesFetchSeqRef.current;
-    const timer = setTimeout(async () => {
-      setLoadingProfiles(true);
-      try {
-        const auth = await NuvioApi.login(cleanEmail, password);
-        if (profilesFetchSeqRef.current !== seq) return;
-        const profiles = await NuvioApi.getProfiles(auth.token).catch(() => [] as NuvioProfile[]);
-        if (profilesFetchSeqRef.current !== seq) return;
-
-        setVerifiedAuth({ ...auth, isNewAccount: false, email: cleanEmail, password });
-        setLoadedProfiles({ email: cleanEmail, password, profiles });
-        setErrorMessage("");
-
-        if (profiles.length > 0) {
-          const wanted = (profileNameRef.current.trim() || "FOCALE").toLowerCase();
-          const matching = profiles.find((p) => p.name.trim().toLowerCase() === wanted);
-          if (matching) {
-            setProfileMode("existing");
-            setProfileName(matching.name);
-          } else if (profiles.length >= MAX_PROFILES) {
-            setProfileMode("existing");
-            setProfileName(profiles[0].name);
-          } else {
-            setProfileMode("new");
-          }
+  const {
+    currentSession: loadedAccountSession,
+    loadingProfiles,
+    setLoadedSession,
+  } = useNuvioProfilesLoader({
+    active: step === 1,
+    email,
+    password,
+    onLoaded: (session) => {
+      setVerifiedAuth({
+        token: session.token,
+        userId: session.userId,
+        isNewAccount: false,
+        email: session.email,
+        password: session.password,
+      });
+      setErrorMessage("");
+      if (session.profiles.length > 0) {
+        const wanted = (profileNameRef.current.trim() || "FOCALE").toLowerCase();
+        const matching = session.profiles.find((p) => p.name.trim().toLowerCase() === wanted);
+        if (matching) {
+          setProfileMode("existing");
+          setProfileName(matching.name);
+        } else if (session.profiles.length >= MAX_PROFILES) {
+          setProfileMode("existing");
+          setProfileName(session.profiles[0].name);
         } else {
           setProfileMode("new");
         }
-      } catch {
-        // Compte pas encore créé ou mot de passe en cours de saisie : on reste
-        // silencieux, la validation complète se fera au clic sur « Suivant ».
-      } finally {
-        if (profilesFetchSeqRef.current === seq) {
-          setLoadingProfiles(false);
-        }
+      } else {
+        setProfileMode("new");
       }
-    }, 650);
+    },
+  });
 
-    return () => {
-      clearTimeout(timer);
-      if (profilesFetchSeqRef.current === seq) {
-        profilesFetchSeqRef.current += 1;
-        setLoadingProfiles(false);
-      }
-    };
-  }, [email, password, step, loadedProfiles]);
+  /** Profils déjà chargés pour les identifiants actuellement saisis. */
+  const currentProfiles = loadedAccountSession?.profiles ?? null;
+
+  /**
+   * Lorsqu'un profil existant est sélectionné à l'étape 1, reprend en lecture
+   * seule ses clés (TMDB, MDBList, débrideur) et ses liens d'addons (AIO
+   * Metadata, Lumio, StreamFusion, Bingecat) dans les champs encore vides.
+   */
+  const prefillFromExistingProfile = async (
+    token: string,
+    accountEmail: string,
+    targetProfile: { profile_index: number; name: string },
+  ) => {
+    const cacheKey = `${accountEmail.toLowerCase()}::${targetProfile.profile_index}`;
+    if (prefilledProfileKeyRef.current === cacheKey) return;
+    prefilledProfileKeyRef.current = cacheKey;
+
+    const [credentials, addons] = await Promise.all([
+      NuvioApi.getProviderCredentials(token, targetProfile.profile_index).catch(() => ({})),
+      NuvioApi.getAddons(token, targetProfile.profile_index).catch(() => []),
+    ]);
+
+    const storedKeys = storedProfileKeys(credentials);
+    const extracted = extractProfileAddons(addons);
+    const items: string[] = [];
+
+    if (!torboxKey.trim() && storedKeys.torboxKey) {
+      setTorboxKey(storedKeys.torboxKey);
+      setActiveDebridTab("torbox");
+      items.push("TorBox");
+    }
+    if (!realdebridKey.trim() && storedKeys.realdebridKey) {
+      setRealdebridKey(storedKeys.realdebridKey);
+      if (!storedKeys.torboxKey) setActiveDebridTab("realdebrid");
+      items.push("Real-Debrid");
+    }
+    if (!premiumizeKey.trim() && storedKeys.premiumizeKey) {
+      setPremiumizeKey(storedKeys.premiumizeKey);
+      if (!storedKeys.torboxKey && !storedKeys.realdebridKey) setActiveDebridTab("premiumize");
+      items.push("Premiumize");
+    }
+    if (!tmdbKey.trim() && storedKeys.tmdbKey) {
+      setTmdbKey(storedKeys.tmdbKey);
+      items.push("TMDB");
+    }
+    if (!mdblistKey.trim() && storedKeys.mdblistKey) {
+      setMdblistKey(storedKeys.mdblistKey);
+      items.push("MDBList");
+    }
+    if (!aioMetadataUrl.trim() && extracted.aioMetadataUrl) {
+      setAioMetadataUrl(extracted.aioMetadataUrl);
+      items.push("AIO Metadata");
+    }
+    if (!lumioManifestUrl.trim() && extracted.lumioManifestUrl) {
+      setLumioManifestUrl(extracted.lumioManifestUrl);
+      items.push("Lumio");
+    }
+    if (!streamFusionManifestUrl.trim() && extracted.streamFusionManifestUrl) {
+      setStreamFusionManifestUrl(extracted.streamFusionManifestUrl);
+      items.push("StreamFusion");
+    }
+    if (!bingecatManifestUrl.trim() && extracted.bingecatManifestUrl) {
+      setBingecatManifestUrl(extracted.bingecatManifestUrl);
+      items.push("Bingecat");
+    }
+    if (extracted.hasUwuFr) {
+      setIncludeUwuFr(true);
+    }
+
+    if (items.length > 0) {
+      setReusedProfileSummary({ profileName: targetProfile.name, items });
+    }
+  };
 
   /**
    * Vérifie le compte Nuvio auprès de l'API officielle : connexion si le compte
    * existe, création avec le mot de passe saisi sinon (messages d'erreur en
    * français affichés dans le bandeau de l'assistant).
-   *
-   * La vérification porte aussi sur le profil de destination : Nuvio n'accepte
-   * que six profils, donc un compte plein et un nom inconnu sont annoncés ici,
-   * avant les étapes 2 à 4. Un tirage de profils en échec ne bloque pas la
-   * suite : la garde de l'envoi (`profileTargetIssue` dans `createProfile`)
-   * reste en place.
    */
-  const verifyNuvioAccount = async (): Promise<boolean> => {
-    // Garde synchrone : un double clic ne doit pas déclencher deux appels
-    // d'authentification (l'état React n'est pas encore relu dans ce tour).
-    if (verifyingAccountRef.current) return false;
+  const verifyNuvioAccount = async (): Promise<{
+    token: string;
+    profiles: Awaited<ReturnType<typeof NuvioApi.getProfiles>> | null;
+  } | null> => {
+    if (verifyingAccountRef.current) return null;
     verifyingAccountRef.current = true;
     const cleanEmail = email.trim();
     setVerifyingAccount(true);
@@ -1072,20 +948,26 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
       const auth = await NuvioApi.autoAuth(cleanEmail, password);
       const profiles = await NuvioApi.getProfiles(auth.token).catch(() => null);
       if (profiles) {
-        setLoadedProfiles({ email: cleanEmail, password, profiles });
+        setLoadedSession({
+          email: cleanEmail,
+          password,
+          token: auth.token,
+          userId: auth.userId,
+          profiles,
+        });
       }
       const issue = profiles ? profileTargetIssue(profiles, profileName) : null;
       if (issue) {
         setVerifiedAuth(null);
         setErrorMessage(issue);
-        return false;
+        return null;
       }
       setVerifiedAuth({ ...auth, email: cleanEmail, password });
-      return true;
+      return { token: auth.token, profiles };
     } catch (err) {
       setVerifiedAuth(null);
       setErrorMessage(authErrorMessage(err));
-      return false;
+      return null;
     } finally {
       verifyingAccountRef.current = false;
       setVerifyingAccount(false);
@@ -1107,18 +989,35 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
         setErrorMessage(credentialsIssue);
         return;
       }
+      let activeToken = currentVerifiedAuth?.token ?? "";
+      let activeProfiles = currentProfiles;
+
       if (currentVerifiedAuth && currentProfiles) {
         const issue = profileTargetIssue(currentProfiles, profileName);
         if (issue) {
           setErrorMessage(issue);
           return;
         }
+      } else if (!currentVerifiedAuth) {
+        // Aucun passage à l'étape 2 sans mot de passe confirmé par Nuvio.
+        const verified = await verifyNuvioAccount();
+        if (!verified) return;
+        activeToken = verified.token;
+        activeProfiles = verified.profiles;
       }
-    }
 
-    if (step === 1 && !currentVerifiedAuth) {
-      // Aucun passage à l'étape 2 sans mot de passe confirmé par Nuvio.
-      if (!(await verifyNuvioAccount())) return;
+      const desiredName = (profileName.trim() || "FOCALE").toLowerCase();
+      const matchingProfile = activeProfiles?.find(
+        (profile) => profile.name.trim().toLowerCase() === desiredName,
+      );
+      if (activeToken && matchingProfile) {
+        setVerifyingAccount(true);
+        try {
+          await prefillFromExistingProfile(activeToken, email.trim(), matchingProfile);
+        } finally {
+          setVerifyingAccount(false);
+        }
+      }
     }
 
     if (step === 2) {
@@ -1301,9 +1200,13 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
         );
       }
 
-      const managedHosts = new Set(
-        FOCALE_ADDONS.map((addon) => addon.host).filter((host): host is string => Boolean(host)),
-      );
+      const managedHosts = new Set<string>([
+        "aiometadata.elfhosted.com",
+        ...FOCALE_ADDONS.flatMap((addon) => [
+          ...(addon.host ? [addon.host] : []),
+          ...(addon.knownHosts ?? []),
+        ]),
+      ]);
       const replacedHosts = preflight.ready
         .map((addon) => addonHost(addon.url))
         .filter((host) => managedHosts.has(host));
@@ -1609,36 +1512,18 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                         <Lock className="w-3.5 h-3.5 text-gold-400" />
                         <span>Mot de passe</span>
                       </label>
-                      <div className="relative">
-                        <input
-                          id={passwordFieldId}
-                          type={showNuvioPassword ? "text" : "password"}
-                          required
-                          name="nuvio-password"
-                          autoComplete="current-password"
-                          placeholder="Votre mot de passe (6 car. min.)"
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          onKeyDown={handleStep1Enter}
-                          className="w-full pl-3.5 pr-11 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm focus:border-gold-500 focus:outline-hidden"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setShowNuvioPassword((current) => !current)}
-                          aria-label={
-                            showNuvioPassword
-                              ? "Masquer le mot de passe"
-                              : "Afficher le mot de passe"
-                          }
-                          className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-lg text-mist-400 hover:text-mist-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70"
-                        >
-                          {showNuvioPassword ? (
-                            <EyeOff className="w-4 h-4" />
-                          ) : (
-                            <Eye className="w-4 h-4" />
-                          )}
-                        </button>
-                      </div>
+                      <PasswordInput
+                        id={passwordFieldId}
+                        required
+                        name="nuvio-password"
+                        autoComplete="current-password"
+                        placeholder="Votre mot de passe (6 car. min.)"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        onKeyDown={handleStep1Enter}
+                        revealLabel="Afficher le mot de passe"
+                        hideLabel="Masquer le mot de passe"
+                      />
                     </div>
                   </div>
 
@@ -1782,10 +1667,23 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                           </p>
                         </div>
                       ) : (
-                        <p className="text-xs text-mist-400 leading-relaxed">
-                          Le profil « <strong className="text-mist-200">{profileName}</strong> »
-                          recevra les collections, les addons et les clés de l&apos;étape 2.
-                        </p>
+                        <div className="space-y-2">
+                          <p className="text-xs text-mist-400 leading-relaxed">
+                            Le profil existant « <strong className="text-mist-200">{profileName}</strong> »
+                            sera mis à jour : vos clés et liens déjà installés seront repris
+                            automatiquement à l&apos;étape suivante.
+                          </p>
+                          {onSwitchToUpdate && (
+                            <button
+                              type="button"
+                              onClick={onSwitchToUpdate}
+                              className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-gold-300 underline decoration-gold-400/50 underline-offset-4 hover:text-gold-200"
+                            >
+                              <span>Juste actualiser les rubriques ou un lien ? Ouvrir la mise à jour rapide</span>
+                              <ArrowRight className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
                       )}
                     </div>
                   ) : (
@@ -1851,6 +1749,19 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                     </p>
                   </div>
 
+                  {reusedProfileSummary && (
+                    <div className="p-3.5 rounded-2xl bg-sage-500/10 border border-sage-500/35 text-xs text-sage-200 flex items-start gap-2.5 leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-sage-400 shrink-0 mt-0.5" />
+                      <span>
+                        Profil existant «{" "}
+                        <strong className="text-mist-100">{reusedProfileSummary.profileName}</strong>{" "}
+                        » repris : {formatFrenchList(reusedProfileSummary.items)} déjà pré-rempli
+                        {reusedProfileSummary.items.length > 1 ? "s" : ""}. Modifiez uniquement ce
+                        que vous souhaitez changer.
+                      </span>
+                    </div>
+                  )}
+
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-surface-border/60 pb-2">
                       <div>
@@ -1858,7 +1769,7 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                           1. Votre débrideur (un seul suffit)
                         </h5>
                         <p className="text-xs text-mist-400 mt-0.5">
-                          Ne remplissez que celui dont vous avez un compte : laissez les trois autres de côté.
+                          Sélectionnez le service dont vous avez un compte : les autres peuvent rester vides.
                         </p>
                       </div>
                       {selectedDebridNames && (
@@ -1869,68 +1780,127 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                       )}
                     </div>
 
-                    <GuideField
-                      label="TorBox"
-                      description="Débride vos flux via votre compte TorBox. Nuvio l'intègre nativement (avec Bibliothèque → Cloud), et le parrainage offre jusqu'à 84 jours."
-                      value={torboxKey}
-                      placeholder="Collez votre clé API TorBox…"
-                      guide={PROVIDER_GUIDES.torbox}
-                      secret
-                      onChange={(value) => {
-                        setTorboxKey(value);
-                        setMissingKeysWarning(null);
-                      }}
-                    />
-                    <GuideField
-                      label="AllDebrid"
-                      description="Votre clé AllDebrid alimente Torrentio, Comet et UwU-FR, comme celle de TorBox. Vous pouvez renseigner plusieurs débrideurs si vous avez plusieurs comptes."
-                      value={alldebridKey}
-                      placeholder="Collez votre clé API AllDebrid…"
-                      guide={PROVIDER_GUIDES.alldebrid}
-                      secret
-                      onChange={(value) => {
-                        setAlldebridKey(value);
-                        setMissingKeysWarning(null);
-                      }}
-                    >
-                      <DebridKeyTest
-                        apiKey={alldebridKey}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div
+                        role="tablist"
+                        aria-label="Choisir votre débrideur"
+                        className="flex flex-wrap gap-2"
+                      >
+                        {DEBRID_TABS.map((tab) => {
+                          const hasKey =
+                            (tab.id === "torbox" && Boolean(torboxKey.trim())) ||
+                            (tab.id === "alldebrid" && Boolean(alldebridKey.trim())) ||
+                            (tab.id === "realdebrid" && Boolean(realdebridKey.trim())) ||
+                            (tab.id === "premiumize" && Boolean(premiumizeKey.trim()));
+                          const isSelected = !showAllDebrids && activeDebridTab === tab.id;
+                          return (
+                            <button
+                              key={tab.id}
+                              type="button"
+                              role="tab"
+                              aria-selected={isSelected}
+                              onClick={() => {
+                                setShowAllDebrids(false);
+                                setActiveDebridTab(tab.id);
+                              }}
+                              className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 ${
+                                isSelected
+                                  ? "border-gold-400 bg-gold-500/15 text-mist-100"
+                                  : "border-surface-border bg-surface/70 text-mist-300 hover:border-gold-500/40 hover:text-mist-100"
+                              }`}
+                            >
+                              {hasKey && <CheckCircle2 className="w-3.5 h-3.5 text-sage-400 shrink-0" />}
+                              <span>{tab.label}</span>
+                              {"badge" in tab && tab.badge && !hasKey && (
+                                <span className="rounded-full bg-ink-900/90 px-1.5 py-0.5 font-mono text-[10px] text-gold-300">
+                                  {tab.badge}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowAllDebrids((current) => !current)}
+                        className="min-h-[36px] text-xs font-semibold text-mist-400 hover:text-mist-200 underline decoration-dotted px-1.5"
+                      >
+                        {showAllDebrids
+                          ? "Afficher un seul débrideur"
+                          : "J'utilise plusieurs débrideurs"}
+                      </button>
+                    </div>
+
+                    {(showAllDebrids || activeDebridTab === "torbox") && (
+                      <GuideField
+                        label="TorBox"
+                        description="Débride vos flux via votre compte TorBox. Nuvio l'intègre nativement (avec Bibliothèque → Cloud), et le parrainage offre jusqu'à 84 jours."
+                        value={torboxKey}
+                        placeholder="Collez votre clé API TorBox…"
+                        guide={PROVIDER_GUIDES.torbox}
+                        secret
+                        onChange={(value) => {
+                          setTorboxKey(value);
+                          setMissingKeysWarning(null);
+                        }}
+                      />
+                    )}
+                    {(showAllDebrids || activeDebridTab === "alldebrid") && (
+                      <GuideField
                         label="AllDebrid"
-                        hint="Le test part de votre navigateur : il vérifie la clé et que votre connexion n'est pas bloquée par AllDebrid."
-                        check={checkAlldebridKey}
+                        description="Votre clé AllDebrid alimente Torrentio, Comet et UwU-FR, comme celle de TorBox. Vous pouvez renseigner plusieurs débrideurs si vous avez plusieurs comptes."
+                        value={alldebridKey}
+                        placeholder="Collez votre clé API AllDebrid…"
+                        guide={PROVIDER_GUIDES.alldebrid}
+                        secret
+                        onChange={(value) => {
+                          setAlldebridKey(value);
+                          setMissingKeysWarning(null);
+                        }}
+                      >
+                        <DebridKeyTest
+                          apiKey={alldebridKey}
+                          label="AllDebrid"
+                          hint="Le test part de votre navigateur : il vérifie la clé et que votre connexion n'est pas bloquée par AllDebrid."
+                          check={checkAlldebridKey}
+                        />
+                      </GuideField>
+                    )}
+                    {(showAllDebrids || activeDebridTab === "realdebrid") && (
+                      <GuideField
+                        label="Real-Debrid"
+                        description="Votre clé Real-Debrid alimente Torrentio et Comet. Nuvio l'accepte aussi dans votre profil, sans l'afficher dans ses services connectés."
+                        value={realdebridKey}
+                        placeholder="Collez votre jeton privé Real-Debrid…"
+                        guide={PROVIDER_GUIDES.realdebrid}
+                        secret
+                        onChange={(value) => {
+                          setRealdebridKey(value);
+                          setMissingKeysWarning(null);
+                        }}
                       />
-                    </GuideField>
-                    <GuideField
-                      label="Real-Debrid"
-                      description="Votre clé Real-Debrid alimente Torrentio et Comet. Nuvio l'accepte aussi dans votre profil, sans l'afficher dans ses services connectés."
-                      value={realdebridKey}
-                      placeholder="Collez votre jeton privé Real-Debrid…"
-                      guide={PROVIDER_GUIDES.realdebrid}
-                      secret
-                      onChange={(value) => {
-                        setRealdebridKey(value);
-                        setMissingKeysWarning(null);
-                      }}
-                    />
-                    <GuideField
-                      label="Premiumize"
-                      description="Votre clé Premiumize alimente Torrentio et Comet. Nuvio l'intègre nativement, comme TorBox."
-                      value={premiumizeKey}
-                      placeholder="Collez votre clé API Premiumize…"
-                      guide={PROVIDER_GUIDES.premiumize}
-                      secret
-                      onChange={(value) => {
-                        setPremiumizeKey(value);
-                        setMissingKeysWarning(null);
-                      }}
-                    >
-                      <DebridKeyTest
-                        apiKey={premiumizeKey}
+                    )}
+                    {(showAllDebrids || activeDebridTab === "premiumize") && (
+                      <GuideField
                         label="Premiumize"
-                        hint="Le test part de votre navigateur : il vérifie la clé et que votre abonnement est actif."
-                        check={checkPremiumizeKey}
-                      />
-                    </GuideField>
+                        description="Votre clé Premiumize alimente Torrentio et Comet. Nuvio l'intègre nativement, comme TorBox."
+                        value={premiumizeKey}
+                        placeholder="Collez votre clé API Premiumize…"
+                        guide={PROVIDER_GUIDES.premiumize}
+                        secret
+                        onChange={(value) => {
+                          setPremiumizeKey(value);
+                          setMissingKeysWarning(null);
+                        }}
+                      >
+                        <DebridKeyTest
+                          apiKey={premiumizeKey}
+                          label="Premiumize"
+                          hint="Le test part de votre navigateur : il vérifie la clé et que votre abonnement est actif."
+                          check={checkPremiumizeKey}
+                        />
+                      </GuideField>
+                    )}
                   </div>
 
                   <div className="space-y-3 pt-2">
@@ -2065,6 +2035,17 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                     </p>
                   </div>
 
+                  {reusedProfileSummary && (
+                    <div className="p-3.5 rounded-2xl bg-sage-500/10 border border-sage-500/35 text-xs text-sage-200 flex items-start gap-2.5 leading-relaxed">
+                      <CheckCircle2 className="w-4 h-4 text-sage-400 shrink-0 mt-0.5" />
+                      <span>
+                        Liens existants du profil «{" "}
+                        <strong className="text-mist-100">{reusedProfileSummary.profileName}</strong>{" "}
+                        » repris automatiquement lorsqu&apos;ils étaient déjà installés.
+                      </span>
+                    </div>
+                  )}
+
                   <AioMetadataField
                     value={aioMetadataUrl}
                     onChange={(nextUrl) => {
@@ -2081,7 +2062,8 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
 
                   <GuideField
                     label="Lumio"
-                    description="Films et séries en français via votre profil Lumio, branché sur le débrideur connecté à votre compte Lumio."
+                    badge="Recommandé VF/VOSTFR"
+                    description="Films et séries en VF et VOSTFR via votre profil Lumio. Dans le nouveau Lumio (mylumio.tv), ouvrez Installation → Nuvio et copiez le « Lien d'installation »."
                     value={lumioManifestUrl}
                     placeholder="https://mylumio.tv/xxxxxx/manifest.json"
                     guide={PROVIDER_GUIDES.lumio}
@@ -2091,7 +2073,7 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                       name="Lumio"
                       rawUrl={lumioManifestUrl}
                       resolveUrl={buildLumioUrl}
-                      invalidMessage="Lien invalide : collez l'URL complète de votre manifest Lumio (elle commence par https:// et se termine par /manifest.json)."
+                      invalidMessage="Lien invalide : collez le Lien d'installation Nuvio de votre profil Lumio (commence par https:// et se termine par /manifest.json)."
                       allowCopy
                     />
                   </GuideField>
@@ -2297,10 +2279,10 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                     <div>
                       •{" "}
                       <span className="text-mist-300">
-                        Collection complète
+                        Écran d&apos;accueil en français
                       </span>{" "}
                       : {collectionCounts.collections} catégories et{" "}
-                      {collectionCounts.folders} dossiers francophones.
+                      {collectionCounts.folders} rubriques ({collectionCounts.sources.toLocaleString("fr-FR")} rangées).
                     </div>
                     <div>
                       • <span className="text-mist-300">AIO Metadata</span> :{" "}
@@ -2380,7 +2362,7 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                   type="button"
                   onClick={goToPreviousStep}
                   disabled={step === 1}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-mist-300 glass-panel hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed border border-surface-border transition-colors"
+                  className="inline-flex min-h-[44px] items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-mist-300 glass-panel hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed border border-surface-border transition-colors"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Précédent</span>
@@ -2390,7 +2372,7 @@ function NuvioConfiguratorDialog({ onClose }: { onClose: () => void }) {
                     type="button"
                     onClick={goToNextStep}
                     disabled={step === 1 && verifyingAccount}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-mist-100 bg-gold-600 hover:bg-gold-500 shadow-glow transition-colors disabled:opacity-60 disabled:cursor-wait"
+                    className="inline-flex min-h-[44px] items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-ink bg-gold-400 hover:bg-gold-300 shadow-glow transition-colors disabled:opacity-60 disabled:cursor-wait"
                   >
                     {step === 1 && verifyingAccount ? (
                       <>

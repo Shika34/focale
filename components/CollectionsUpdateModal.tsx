@@ -5,12 +5,11 @@ import {
   AlertCircle,
   CheckCircle2,
   ExternalLink,
-  Eye,
-  EyeOff,
   Info,
   Loader2,
   Lock,
   Mail,
+  Pencil,
   RefreshCw,
   Sparkles,
   UserPlus,
@@ -19,11 +18,15 @@ import {
 import { getStats } from "@/lib/nuvio-data";
 import {
   NuvioApi,
-  type NuvioProfile,
   validateNuvioCredentials,
   type NuvioAddonInstall,
 } from "@/lib/nuvio-api";
-import { buildProvidedManifestUrl, debridUsableBy } from "@/lib/manifest-urls";
+import {
+  buildLumioUrl,
+  buildProvidedManifestUrl,
+  buildStreamFusionUrl,
+  debridUsableBy,
+} from "@/lib/manifest-urls";
 import {
   attachBingecatRows,
   bingecatRows,
@@ -40,6 +43,7 @@ import {
 } from "@/lib/aio-update";
 import { spotlightArtVersion, versionSpotlightArt } from "@/lib/spotlight-art";
 import { preflightManifests } from "@/lib/manifest-preflight";
+import { checkAlldebridKey, checkPremiumizeKey } from "@/lib/debrid-key-test";
 import {
   COLLECTIONS_UPDATE_SOURCE,
   findProfileByName,
@@ -50,10 +54,13 @@ import {
   addonsNeedingManifestUrl,
   ASSISTANT_ONLY_ADDONS,
   type AddonUpgrade,
+  findInstalledAddonRow,
   findRetiredAddons,
   findUpgradableAddons,
   type FocaleAddon,
+  type InstalledAddon,
   neededKeys,
+  resolveBingecatUrlForUpdate,
   type RetiredAddon,
   splitFocaleAddons,
   storedDebridKey,
@@ -61,6 +68,13 @@ import {
 } from "@/lib/focale-addons";
 import type { AddonsSnapshot } from "@/lib/addons-backup";
 import { AddonsUndoPanel } from "@/components/AddonsUndoPanel";
+import {
+  DebridKeyTest,
+  formatFrenchList,
+  ManifestVerifyControl,
+  PasswordInput,
+  useNuvioProfilesLoader,
+} from "@/components/nuvio-modal-shared";
 
 interface CollectionsUpdateModalProps {
   isOpen: boolean;
@@ -85,12 +99,25 @@ interface UpdateTarget {
   profileName: string;
 }
 
+function resolveManifestUrlForAddon(addonId: string, raw: string): string {
+  if (addonId === "bingecat") return normaliseBingecatManifestUrl(raw);
+  if (addonId === "lumio") return buildLumioUrl(raw);
+  if (addonId === "streamfusion") return buildStreamFusionUrl(raw);
+  return buildProvidedManifestUrl(raw);
+}
+
+function invalidManifestMessageForAddon(addon: FocaleAddon): string {
+  return addon.id === "bingecat"
+    ? `Collez le lien de manifest ${addon.name} : il commence par https:// et se trouve dans votre compte ${addon.name}.`
+    : `Collez le lien de manifest ${addon.name} : il commence par https:// et se termine par /manifest.json.`;
+}
+
 /**
- * Fenêtre de mise à jour d'un profil Nuvio déjà configuré : les collections du
- * profil sont remplacées par celles du site, puis les addons du pack qui
- * manquent sont proposés à l'installation, aucun n'étant coché d'avance. Les
- * clés déjà enregistrées dans le profil sont réutilisées telles quelles, jamais
- * redemandées, et une seule clé de chaque type sert à tous les addons cochés.
+ * Fenêtre de mise à jour d'un profil Nuvio déjà configuré : les rubriques du
+ * profil sont remplacées par celles du site, les addons obsolètes ou à actualiser
+ * sont traités automatiquement, les liens personnels (Lumio, StreamFusion,
+ * Bingecat) peuvent être remplacés sur place, et les addons manquants du pack
+ * sont proposés sans rien cocher d'avance.
  */
 export function CollectionsUpdateModal({ isOpen, onClose }: CollectionsUpdateModalProps) {
   if (!isOpen) return null;
@@ -108,18 +135,25 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
   const [progressState, setProgressState] = useState({
     step: "Initialisation",
     percent: 0,
-    details: "Préparation des collections…",
+    details: "Préparation de l'écran d'accueil…",
   });
 
   /** Profil visé, une fois les identifiants vérifiés. */
   const [target, setTarget] = useState<UpdateTarget | null>(null);
+  const [rawInstalledAddons, setRawInstalledAddons] = useState<InstalledAddon[]>([]);
   const [installedAddons, setInstalledAddons] = useState<FocaleAddon[]>([]);
   const [missingAddons, setMissingAddons] = useState<FocaleAddon[]>([]);
   const [retiredAddons, setRetiredAddons] = useState<RetiredAddon[]>([]);
   const [upgradableAddons, setUpgradableAddons] = useState<AddonUpgrade[]>([]);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
-  /** Liens de manifest saisis pour Lumio, StreamFusion et Bingecat. */
+  /** Liens de manifest saisis pour ajouter Lumio, StreamFusion ou Bingecat. */
   const [manifestUrls, setManifestUrls] = useState<Record<string, string>>({});
+  /** Remplacement d'un lien déjà installé (Lumio, StreamFusion ou Bingecat). */
+  const [replacingAddon, setReplacingAddon] = useState<Record<string, boolean>>({});
+  const [replaceUrls, setReplaceUrls] = useState<Record<string, string>>({});
+  /** Réappliquer les réglages français (optionnel, décoché par défaut). */
+  const [reapplyFrenchDefaults, setReapplyFrenchDefaults] = useState(false);
+
   /** Clé TMDB lue dans le profil : le formulaire ne la redemande pas. */
   const [storedTmdb, setStoredTmdb] = useState("");
   /** Clé de débrideur lue dans le profil, avec le fournisseur qui l'a déposée. */
@@ -134,6 +168,7 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
   const [installedNames, setInstalledNames] = useState<string[]>([]);
   const [upgradedNames, setUpgradedNames] = useState<string[]>([]);
   const [removedNames, setRemovedNames] = useState<string[]>([]);
+  const [reappliedDefaults, setReappliedDefaults] = useState(false);
   /** Addons cochés ou actualisés dont le manifest n'a pas répondu : installés nulle part. */
   const [skippedNames, setSkippedNames] = useState<string[]>([]);
   /**
@@ -152,16 +187,6 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
   const [aioNotice, setAioNotice] = useState<{ ok: boolean; text: string } | null>(null);
   /** Garde synchrone : un double clic ne doit pas lancer deux envois. */
   const sendingRef = useRef(false);
-  const [showPassword, setShowPassword] = useState(false);
-  /** Session et profils déjà chargés pour les identifiants saisis. */
-  const [loadedSession, setLoadedSession] = useState<{
-    email: string;
-    password: string;
-    token: string;
-    profiles: NuvioProfile[];
-  } | null>(null);
-  const [loadingProfiles, setLoadingProfiles] = useState(false);
-  const profilesFetchSeqRef = useRef(0);
   const profileNameRef = useRef(profileName);
   useEffect(() => {
     profileNameRef.current = profileName;
@@ -173,6 +198,9 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
   const emailFieldId = useId();
   const passwordFieldId = useId();
   const profileFieldId = useId();
+  const debridProviderId = useId();
+  const debridKeyId = useId();
+  const tmdbKeyId = useId();
 
   // Focus initial à l'ouverture, restauration du focus à la fermeture et nettoyage du timer.
   useEffect(() => {
@@ -208,65 +236,26 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
     };
   }, [onClose, viewState]);
 
-  const currentSession =
-    loadedSession && loadedSession.email === email.trim() && loadedSession.password === password
-      ? loadedSession
-      : null;
-
-  // Dès qu'un email valide et un mot de passe (6+ car.) sont saisis, charge les
-  // profils existants en lecture seule (`login`) pour éviter d'avoir à taper le
-  // nom du profil de mémoire.
-  useEffect(() => {
-    if (viewState !== "form") return;
-    const cleanEmail = email.trim();
-    if (validateNuvioCredentials(cleanEmail, password) !== null) return;
-    if (
-      loadedSession &&
-      loadedSession.email === cleanEmail &&
-      loadedSession.password === password
-    ) {
-      return;
-    }
-
-    const seq = ++profilesFetchSeqRef.current;
-    const timer = setTimeout(async () => {
-      setLoadingProfiles(true);
-      try {
-        const auth = await NuvioApi.login(cleanEmail, password);
-        if (profilesFetchSeqRef.current !== seq) return;
-        const profiles = await NuvioApi.getProfiles(auth.token).catch(() => [] as NuvioProfile[]);
-        if (profilesFetchSeqRef.current !== seq) return;
-
-        setLoadedSession({ email: cleanEmail, password, token: auth.token, profiles });
-        setErrorMessage("");
-
-        if (profiles.length > 0) {
-          const wanted = (profileNameRef.current.trim() || "FOCALE").toLowerCase();
-          const matching = profiles.find((p) => p.name.trim().toLowerCase() === wanted);
-          setProfileName(matching ? matching.name : profiles[0].name);
-        }
-      } catch {
-        // Identifiants incomplets ou erronés : l'erreur complète s'affichera au
-        // clic sur « Vérifier mon profil ».
-      } finally {
-        if (profilesFetchSeqRef.current === seq) {
-          setLoadingProfiles(false);
-        }
+  const { currentSession, loadingProfiles, setLoadedSession } = useNuvioProfilesLoader({
+    active: viewState === "form",
+    email,
+    password,
+    onLoaded: (session) => {
+      setErrorMessage("");
+      if (session.profiles.length > 0) {
+        const wanted = (profileNameRef.current.trim() || "FOCALE").toLowerCase();
+        const matching = session.profiles.find((p) => p.name.trim().toLowerCase() === wanted);
+        setProfileName(matching ? matching.name : session.profiles[0].name);
       }
-    }, 650);
-
-    return () => {
-      clearTimeout(timer);
-      if (profilesFetchSeqRef.current === seq) {
-        profilesFetchSeqRef.current += 1;
-        setLoadingProfiles(false);
-      }
-    };
-  }, [email, password, viewState, loadedSession]);
+    },
+  });
 
   const selectedIds = missingAddons
     .filter((addon) => selected[addon.id])
     .map((addon) => addon.id);
+  const replacedAddons = installedAddons.filter(
+    (addon) => addon.needs.manifestUrl && replacingAddon[addon.id] && (replaceUrls[addon.id]?.trim() ?? ""),
+  );
   const needs = neededKeys(selectedIds);
   /** Addons cochés dont le lien de manifest reste à saisir. */
   const manifestFields = addonsNeedingManifestUrl(selectedIds);
@@ -315,9 +304,12 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
       // compte par erreur quand l'email est mal saisi. Si les profils ont déjà
       // été chargés pour ces identifiants, on réutilise directement la session.
       let token = currentSession?.token ?? "";
+      let userId = currentSession?.userId ?? "";
       if (!token) {
         try {
-          token = (await NuvioApi.login(email.trim(), password)).token;
+          const auth = await NuvioApi.login(email.trim(), password);
+          token = auth.token;
+          userId = auth.userId;
         } catch (authErr) {
           throw new Error(signInErrorMessage(authErr));
         }
@@ -331,7 +323,7 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
 
       const profiles = currentSession?.profiles ?? (await NuvioApi.getProfiles(token));
       if (!currentSession) {
-        setLoadedSession({ email: email.trim(), password, token, profiles });
+        setLoadedSession({ email: email.trim(), password, token, userId, profiles });
       }
       const targetProfile = findProfileByName(profiles, wantedName);
       if (!targetProfile) {
@@ -356,6 +348,7 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
         profileIndex: targetProfile.profile_index,
         profileName: targetProfile.name,
       });
+      setRawInstalledAddons(addons);
       setInstalledAddons(installed);
       setMissingAddons(missing);
       setRetiredAddons(findRetiredAddons(addons));
@@ -363,9 +356,11 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
       setAioUuid(aioConfigUuid(addons));
       setAioPassword("");
       setAioNotice(null);
-      // Aucun addon coché d'avance : l'utilisateur choisit ce qu'il ajoute.
       setSelected(Object.fromEntries(missing.map((addon) => [addon.id, false])));
       setManifestUrls({});
+      setReplacingAddon({});
+      setReplaceUrls({});
+      setReapplyFrenchDefaults(false);
       setStoredTmdb(storedTmdbKey(credentials));
       const debridFromProfile = storedDebridKey(credentials);
       setStoredDebrid(debridFromProfile);
@@ -379,7 +374,7 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
       setProgressState({
         step: "Profil lu",
         percent: 100,
-        details: "Choisissez les addons à ajouter.",
+        details: "Vérifiez les options puis lancez la mise à jour.",
       });
       setViewState("addons");
     } catch (err) {
@@ -428,6 +423,10 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
       }
 
       const templateRes = await fetch("/aiometadata-config-fr.json");
+      if (!templateRes.ok) {
+        setAioNotice({ ok: false, text: aioLoadErrorMessage(500) });
+        return;
+      }
       const template = (await templateRes.json()) as { config?: { catalogs?: AioCatalog[] } };
       const templateCatalogs = template.config?.catalogs ?? [];
       const { config: merged, added } = mergeFrenchCatalogs(loaded.config, templateCatalogs);
@@ -465,7 +464,7 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
     }
   };
 
-  /** Étape 2 : collections réécrites, puis addons cochés installés. */
+  /** Étape 2 : rubriques réécrites, addons cochés/remplacés/actualisés installés. */
   const handleUpdate = async () => {
     if (!target) {
       setViewState("form");
@@ -484,19 +483,23 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
       );
       return;
     }
-    const addonWithoutUrl = manifestFields.find((addon) => {
-      const raw = manifestUrls[addon.id]?.trim() ?? "";
-      if (addon.id === "bingecat") return !/^https?:\/\//i.test(raw);
-      return !buildProvidedManifestUrl(raw);
-    });
+
+    const addonWithoutUrl = manifestFields.find(
+      (addon) => !resolveManifestUrlForAddon(addon.id, manifestUrls[addon.id] ?? ""),
+    );
     if (addonWithoutUrl) {
-      setErrorMessage(
-        addonWithoutUrl.id === "bingecat"
-          ? `Collez le lien de manifest ${addonWithoutUrl.name} : il commence par https:// et se trouve dans votre compte ${addonWithoutUrl.name}.`
-          : `Collez le lien de manifest ${addonWithoutUrl.name} : il commence par https:// et se termine par /manifest.json.`,
-      );
+      setErrorMessage(invalidManifestMessageForAddon(addonWithoutUrl));
       return;
     }
+
+    const invalidReplacement = replacedAddons.find(
+      (addon) => !resolveManifestUrlForAddon(addon.id, replaceUrls[addon.id] ?? ""),
+    );
+    if (invalidReplacement) {
+      setErrorMessage(invalidManifestMessageForAddon(invalidReplacement));
+      return;
+    }
+
     if (selectedIds.includes("uwu-fr") && !debridUsableBy(keysForBuild, "uwu-fr")) {
       setErrorMessage(
         storedDebrid
@@ -514,36 +517,36 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
     setSkippedNames([]);
     setUpgradedNames([]);
     setRemovedNames([]);
+    setReappliedDefaults(false);
     setUndoState(null);
 
     try {
       setProgressState({
-        step: "Lecture des collections à jour",
-        percent: 30,
-        details: `Envoi de ${stats.totalCollections} collections et ${stats.totalFolders} dossiers francophones…`,
+        step: "Lecture de l'écran d'accueil à jour",
+        percent: 25,
+        details: `Préparation des ${stats.totalCollections} catégories et ${stats.totalFolders} rubriques…`,
       });
       const collRes = await fetch(COLLECTIONS_UPDATE_SOURCE);
       if (!collRes.ok) {
         throw new Error(
-          "La liste des collections n'a pas pu être téléchargée depuis ce site. Rechargez la page, puis réessayez.",
+          "La liste des rubriques n'a pas pu être téléchargée depuis ce site. Rechargez la page, puis réessayez.",
         );
       }
       const collections = await collRes.json();
 
       setProgressState({
-        step: "Remplacement des collections du profil",
-        percent: 55,
+        step: "Actualisation de votre écran d'accueil",
+        percent: 50,
         details: `Le profil « ${target.profileName} » reçoit la version à jour…`,
       });
-      // Les visuels « En vedette » changent tous les quinze jours : la version
-      // posée sur les affiches évite que Nuvio resserve l'ancienne depuis son
-      // cache d'images.
-      //
-      // Les rangées personnelles de « Pour vous » viennent de Bingecat quand son
-      // manifest est fourni : leur identifiant d'addon est propre au compte, donc
-      // elles ne peuvent pas être écrites dans le fichier du site.
+
+      // Conserve automatiquement le dossier « Pour vous » si Bingecat est déjà
+      // installé sur ce profil, ou utilise le nouveau lien saisi/remplacé.
       let collectionsToPush = versionSpotlightArt(collections, spotlightArtVersion());
-      const bingecatUrl = normaliseBingecatManifestUrl(manifestUrls.bingecat ?? "");
+      const bingecatUrl = resolveBingecatUrlForUpdate(
+        replaceUrls.bingecat || manifestUrls.bingecat || "",
+        rawInstalledAddons,
+      );
       if (bingecatUrl) {
         try {
           const manifestRes = await fetch(bingecatUrl);
@@ -560,23 +563,19 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
       let installedNow: string[] = [];
       let upgradedNow: string[] = [];
       let removedNow: string[] = [];
-      const hasAddonMaintenance = retiredAddons.length > 0 || upgradableAddons.length > 0;
+      const hasAddonMaintenance =
+        retiredAddons.length > 0 || upgradableAddons.length > 0 || replacedAddons.length > 0;
 
       if (selectedIds.length > 0 || hasAddonMaintenance) {
         setProgressState({
           step: "Mise à jour des addons",
-          percent: 80,
+          percent: 72,
           details:
-            selectedIds.length > 0
-              ? "Installation des addons cochés et nettoyage automatique du profil…"
+            selectedIds.length > 0 || replacedAddons.length > 0
+              ? "Vérification et installation des addons sélectionnés, plus nettoyage automatique…"
               : "Nettoyage et mise à jour automatique des addons du profil…",
         });
 
-        // `buildAddonsList` produit tout le pack : on ne garde que les addons
-        // cochés qui manquaient. Les mises à jour automatiques (ex. Comet) et
-        // retraits d'addons hors ligne (Frenchio, VF Trailer) s'ajoutent à la
-        // même écriture atomique pour que le bouton « Annuler » puisse tout
-        // remettre en état d'un seul coup.
         const addedCandidates =
           selectedIds.length > 0
             ? NuvioApi.buildAddonsList(keysForBuild, {
@@ -594,14 +593,26 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
               )
             : [];
 
-        const upgradeCandidates = upgradableAddons.map((upgrade) => ({
-          name: upgrade.name,
-          url: upgrade.newUrl,
-          oldUrl: upgrade.oldUrl,
-        }));
+        const upgradeCandidates = [
+          ...upgradableAddons.map((upgrade) => ({
+            name: upgrade.name,
+            url: upgrade.newUrl,
+            oldUrl: upgrade.oldUrl,
+          })),
+          ...replacedAddons.flatMap((addon) => {
+            const existingRow = findInstalledAddonRow(addon, rawInstalledAddons);
+            const nextUrl = resolveManifestUrlForAddon(addon.id, replaceUrls[addon.id] ?? "");
+            if (!nextUrl) return [];
+            return [
+              {
+                name: addon.name,
+                url: nextUrl,
+                oldUrl: existingRow?.url ?? "",
+              },
+            ];
+          }),
+        ];
 
-        // Un manifest muet n'est pas installé, et un addon à actualiser ne
-        // remplace son ancienne URL que si la nouvelle répond bien.
         const candidates = [
           ...addedCandidates.map((addon) => ({ ...addon, kind: "added" as const })),
           ...upgradeCandidates.map((addon) => ({ ...addon, kind: "upgraded" as const })),
@@ -617,7 +628,7 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
             addon.kind === "upgraded",
         );
         const removeHosts = retiredAddons.map((addon) => addon.host);
-        const removeUrls = readyUpgraded.map((addon) => addon.oldUrl);
+        const removeUrls = readyUpgraded.map((addon) => addon.oldUrl).filter(Boolean);
 
         if (preflight.ready.length > 0 || removeHosts.length > 0) {
           const { previous } = await NuvioApi.installAddons(
@@ -645,13 +656,48 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
         setSkippedNames(preflight.failed.map((addon) => `${addon.name} (${addon.reason})`));
       }
 
+      // Dépose dans le profil toute nouvelle clé TMDB ou débrideur saisie ici
+      // (utile pour Nuvio Desktop et TorBox Cloud).
+      const newlyProvidedCreds = {
+        tmdbApiKey: !storedTmdb && tmdbKey.trim() ? tmdbKey.trim() : undefined,
+        torboxApiKey:
+          !storedDebrid && debridProvider === "torbox" && debridKey.trim()
+            ? debridKey.trim()
+            : undefined,
+        realdebridApiKey:
+          !storedDebrid && debridProvider === "realdebrid" && debridKey.trim()
+            ? debridKey.trim()
+            : undefined,
+        premiumizeApiKey:
+          !storedDebrid && debridProvider === "premiumize" && debridKey.trim()
+            ? debridKey.trim()
+            : undefined,
+      };
+      if (Object.values(newlyProvidedCreds).some(Boolean)) {
+        await NuvioApi.seedProviderCredentials(
+          target.token,
+          target.profileIndex,
+          newlyProvidedCreds,
+        ).catch(() => null);
+      }
+
+      if (reapplyFrenchDefaults) {
+        setProgressState({
+          step: "Réglages français du profil",
+          percent: 90,
+          details: "Audio VF, sous-titres forcés, métadonnées TMDB FR et notes MDBList…",
+        });
+        await NuvioApi.applyProfileDefaults(target.token, target.profileIndex);
+        setReappliedDefaults(true);
+      }
+
       setInstalledNames(installedNow);
       setUpgradedNames(upgradedNow);
       setRemovedNames(removedNow);
       setProgressState({
         step: "Profil à jour",
         percent: 100,
-        details: "Collections et addons sont à jour.",
+        details: "Écran d'accueil et addons sont à jour.",
       });
 
       successTimeoutRef.current = setTimeout(() => setViewState("success"), 700);
@@ -671,6 +717,24 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
       void handleCheck();
     }
   };
+
+  const actionButtonLabel = (() => {
+    const parts: string[] = [];
+    if (selectedIds.length > 0) {
+      parts.push(`installer ${selectedIds.length} addon${selectedIds.length > 1 ? "s" : ""}`);
+    }
+    if (replacedAddons.length > 0) {
+      parts.push(`remplacer ${replacedAddons.length} lien${replacedAddons.length > 1 ? "s" : ""}`);
+    } else if (retiredAddons.length > 0 || upgradableAddons.length > 0) {
+      parts.push("actualiser les addons");
+    }
+    if (reapplyFrenchDefaults) {
+      parts.push("réappliquer les réglages FR");
+    }
+    return parts.length > 0
+      ? `Mettre à jour l'accueil et ${formatFrenchList(parts)}`
+      : "Mettre à jour mon écran d'accueil";
+  })();
 
   return (
     <div
@@ -695,10 +759,10 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
                 id="mise-a-jour-collections-titre"
                 className="display text-xl text-mist-100 sm:text-2xl"
               >
-                Mettre à jour mes collections et addons
+                Mettre à jour mon profil Nuvio
               </h3>
               <p className="text-xs text-mist-400">
-                Profil déjà configuré · collections et addons du pack
+                Profil déjà configuré · rubriques, liens personnels et nettoyage auto
               </p>
             </div>
           </div>
@@ -707,7 +771,7 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
               ref={closeButtonRef}
               onClick={onClose}
               className="flex h-11 w-11 items-center justify-center rounded-xl text-mist-400 hover:text-mist-100 hover:bg-surface-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
-              aria-label="Fermer la mise à jour des collections et addons"
+              aria-label="Fermer la mise à jour du profil"
             >
               <X className="w-5 h-5" />
             </button>
@@ -725,10 +789,11 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
               )}
 
               <p className="text-sm leading-relaxed text-mist-300">
-                Vous avez déjà configuré votre profil avec Focale ? Saisissez vos
-                identifiants Nuvio puis choisissez le profil à actualiser : ses{" "}
-                {stats.totalCollections} collections francophones sont remplacées
-                par celles du site, et les addons du pack sont mis au propre.
+                Vous avez déjà configuré votre profil avec Focale ? Connectez votre compte Nuvio
+                puis choisissez le profil à actualiser : ses{" "}
+                {stats.totalCollections} catégories ({stats.totalFolders} rubriques) sont mises à
+                jour, vos addons obsolètes sont nettoyés, et vous pouvez remplacer un lien Lumio,
+                StreamFusion ou Bingecat sans rien ressaisir d&apos;autre.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -764,30 +829,18 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
                     <Lock className="w-3.5 h-3.5 text-gold-400" />
                     <span>Mot de passe</span>
                   </label>
-                  <div className="relative">
-                    <input
-                      id={passwordFieldId}
-                      type={showPassword ? "text" : "password"}
-                      required
-                      name="focale-nuvio-password"
-                      autoComplete="current-password"
-                      placeholder="Votre mot de passe"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      onKeyDown={handleFormEnter}
-                      className="w-full pl-3.5 pr-11 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm focus:border-gold-500 focus:outline-hidden"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((current) => !current)}
-                      aria-label={
-                        showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"
-                      }
-                      className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-lg text-mist-400 hover:text-mist-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
+                  <PasswordInput
+                    id={passwordFieldId}
+                    required
+                    name="focale-nuvio-password"
+                    autoComplete="current-password"
+                    placeholder="Votre mot de passe"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    onKeyDown={handleFormEnter}
+                    revealLabel="Afficher le mot de passe"
+                    hideLabel="Masquer le mot de passe"
+                  />
                 </div>
               </div>
 
@@ -807,8 +860,8 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
                   <span>
                     Compte Nuvio connecté : {currentSession.profiles.length} profil
                     {currentSession.profiles.length > 1 ? "s" : ""} trouvé
-                    {currentSession.profiles.length > 1 ? "s" : ""}. Sélectionnez celui à
-                    mettre à jour ci-dessous.
+                    {currentSession.profiles.length > 1 ? "s" : ""}. Sélectionnez celui à mettre à
+                    jour ci-dessous.
                   </span>
                 </p>
               )}
@@ -821,8 +874,8 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
                       <span>Profil à mettre à jour</span>
                     </span>
                     <p className="text-xs text-mist-400 mt-1 leading-relaxed">
-                      Aucun profil n&apos;est créé ici : choisissez l&apos;un des profils de
-                      votre compte.
+                      Aucun profil n&apos;est créé ici : choisissez l&apos;un des profils de votre
+                      compte.
                     </p>
                   </div>
 
@@ -901,22 +954,19 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
                   <strong className="text-mist-100 block mb-0.5">
                     Rien à réinstaller dans Nuvio
                   </strong>
-                  Votre lien de manifest est lié au profil, pas à son contenu : la
-                  nouvelle version des collections apparaît à la prochaine
-                  synchronisation de l&apos;application. Vos identifiants partent
-                  uniquement vers l&apos;API officielle{" "}
-                  <code className="text-gold-300">api.nuvio.tv</code> et ne sont pas
-                  conservés ici.
+                  Vos clés déjà enregistrées et vos autres addons personnels sont conservés. Vos
+                  identifiants partent uniquement vers l&apos;API officielle{" "}
+                  <code className="text-gold-300">api.nuvio.tv</code> et ne sont pas conservés ici.
                 </div>
               </div>
 
               <button
                 type="button"
                 onClick={handleCheck}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-gold-400 py-3.5 text-sm font-semibold text-ink transition-colors hover:bg-gold-300"
+                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-gold-400 py-3.5 text-sm font-semibold text-ink transition-colors hover:bg-gold-300"
               >
                 <Sparkles className="w-4 h-4" />
-                <span>Vérifier mon profil</span>
+                <span>Inspecter mon profil</span>
               </button>
             </div>
           )}
@@ -932,13 +982,12 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
 
               <div>
                 <h4 className="display text-2xl text-mist-100">
-                  Addons du profil « {target?.profileName} »
+                  Profil « {target?.profileName} »
                 </h4>
                 <p className="mt-1.5 text-xs leading-relaxed text-mist-400">
-                  Les collections sont remplacées par celles du site. Aucun addon
-                  n&apos;est coché d&apos;avance : cochez ceux que vous voulez
-                  ajouter. Les addons hors ligne ou obsolètes du pack sont mis au
-                  propre automatiquement, sans toucher à vos autres addons.
+                  Votre écran d&apos;accueil ({stats.totalCollections} catégories,{" "}
+                  {stats.totalFolders} rubriques) sera actualisé. Vos clés existantes et votre
+                  dossier Bingecat « Pour vous » sont conservés automatiquement.
                 </p>
               </div>
 
@@ -966,20 +1015,86 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
               )}
 
               {installedAddons.length > 0 && (
-                <div className="rounded-2xl border border-surface-border/50 bg-surface-elevated/60 p-4 space-y-2">
-                  <span className="text-xs font-bold text-mist-100">
-                    Déjà installés sur ce profil
+                <div className="rounded-2xl border border-surface-border/50 bg-surface-elevated/60 p-4 space-y-3">
+                  <span className="text-xs font-bold text-mist-100 block">
+                    Déjà installés sur ce profil ({installedAddons.length})
                   </span>
-                  <ul className="space-y-1">
-                    {installedAddons.map((addon) => (
-                      <li
-                        key={addon.id}
-                        className="flex items-center gap-2 text-xs text-mist-400"
-                      >
-                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-sage-400" />
-                        <span className="text-mist-300">{addon.name}</span>
-                      </li>
-                    ))}
+                  <ul className="space-y-2">
+                    {installedAddons.map((addon) => {
+                      const canReplace = Boolean(addon.needs.manifestUrl);
+                      const isReplacing = Boolean(replacingAddon[addon.id]);
+                      return (
+                        <li key={addon.id} className="space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span className="flex items-center gap-2 text-mist-300">
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-sage-400" />
+                              <span>{addon.name}</span>
+                            </span>
+                            {canReplace && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReplacingAddon((current) => ({
+                                    ...current,
+                                    [addon.id]: !current[addon.id],
+                                  }));
+                                  setErrorMessage("");
+                                }}
+                                className="inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 text-[11px] font-semibold text-gold-300 hover:bg-gold-500/10 hover:text-gold-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70"
+                              >
+                                <Pencil className="w-3 h-3" />
+                                <span>{isReplacing ? "Annuler" : "Remplacer le lien"}</span>
+                              </button>
+                            )}
+                          </div>
+                          {canReplace && isReplacing && (
+                            <div className="ml-5 rounded-xl border border-gold-500/30 bg-surface/80 p-3 space-y-2.5">
+                              <input
+                                type="text"
+                                name={`focale-replace-${addon.id}`}
+                                autoComplete="off"
+                                spellCheck={false}
+                                inputMode="url"
+                                value={replaceUrls[addon.id] ?? ""}
+                                onChange={(e) =>
+                                  setReplaceUrls((current) => ({
+                                    ...current,
+                                    [addon.id]: e.target.value,
+                                  }))
+                                }
+                                placeholder="https://…/manifest.json"
+                                aria-label={`Nouveau lien de manifest ${addon.name}`}
+                                className="w-full px-3 py-2 rounded-lg bg-ink-900 border border-surface-border text-mist-100 text-xs focus:border-gold-500 focus:outline-hidden"
+                              />
+                              {addon.manifestHint && (
+                                <p className="text-[11px] leading-relaxed text-mist-400">
+                                  {addon.manifestHint}
+                                </p>
+                              )}
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                {addon.manifestLink && (
+                                  <a
+                                    href={addon.manifestLink.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-sage-300 hover:text-sage-200"
+                                  >
+                                    <span>{addon.manifestLink.label}</span>
+                                    <ExternalLink className="w-3 h-3" />
+                                  </a>
+                                )}
+                              </div>
+                              <ManifestVerifyControl
+                                name={addon.name}
+                                rawUrl={replaceUrls[addon.id] ?? ""}
+                                resolveUrl={(raw) => resolveManifestUrlForAddon(addon.id, raw)}
+                                invalidMessage={invalidManifestMessageForAddon(addon)}
+                              />
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
               )}
@@ -990,44 +1105,44 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
                     <Sparkles className="w-4 h-4 shrink-0 mt-0.5 text-gold-400" />
                     <div className="space-y-1">
                       <span className="text-xs font-bold text-mist-100">
-                        Classements France des services de streaming
+                        Classements France AIO Metadata (optionnel)
                       </span>
                       <p className="text-[11px] leading-relaxed text-mist-400">
-                        Les rangées « Top 10 France » passent par votre configuration
-                        AIO Metadata. Celle d&apos;un profil configuré avant le
-                        18 octobre 2026 ne contient pas ces catalogues : saisissez son
-                        mot de passe pour les y ajouter. Vos clés, votre UUID et le
-                        manifest installé dans Nuvio ne changent pas.
+                        Utile uniquement si votre profil a été créé avant le 18 octobre 2026 :
+                        saisissez le mot de passe de votre configuration AIO Metadata pour y
+                        ajouter les Top 10 France sans changer vos clés ni votre lien.
                       </p>
                     </div>
                   </div>
                   <div className="flex flex-col gap-2 sm:flex-row">
-                    <input
-                      type="password"
-                      name="focale-aio-password"
-                      autoComplete="off"
-                      value={aioPassword}
-                      onChange={(event) => {
-                        setAioPassword(event.target.value);
-                        setAioNotice(null);
-                      }}
-                      placeholder="Mot de passe AIO Metadata"
-                      aria-label="Mot de passe de votre configuration AIO Metadata"
-                      disabled={aioBusy}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm focus:border-gold-500 focus:outline-hidden disabled:opacity-60"
-                    />
+                    <div className="flex-1">
+                      <PasswordInput
+                        name="focale-aio-password"
+                        autoComplete="off"
+                        value={aioPassword}
+                        onChange={(event) => {
+                          setAioPassword(event.target.value);
+                          setAioNotice(null);
+                        }}
+                        placeholder="Mot de passe AIO Metadata"
+                        aria-label="Mot de passe de votre configuration AIO Metadata"
+                        disabled={aioBusy}
+                        revealLabel="Afficher le mot de passe AIO Metadata"
+                        hideLabel="Masquer le mot de passe AIO Metadata"
+                      />
+                    </div>
                     <button
                       type="button"
                       onClick={handleAioUpdate}
                       disabled={aioBusy}
-                      className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-gold-500/40 px-3.5 py-2.5 text-xs font-semibold text-gold-300 transition-colors hover:bg-gold-500/10 disabled:opacity-60"
+                      className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-gold-500/40 px-3.5 py-2.5 text-xs font-semibold text-gold-300 transition-colors hover:bg-gold-500/10 disabled:opacity-60"
                     >
                       {aioBusy ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
                       ) : (
                         <RefreshCw className="w-4 h-4" />
                       )}
-                      <span>{aioBusy ? "Mise à jour…" : "Mettre à jour ma configuration"}</span>
+                      <span>{aioBusy ? "Mise à jour…" : "Mettre à jour AIO"}</span>
                     </button>
                   </div>
                   {aioNotice && (
@@ -1042,17 +1157,17 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
               )}
 
               <div className="space-y-3">
-                <span className="text-xs font-bold text-mist-100">
+                <span className="text-xs font-bold text-mist-100 block">
                   {missingAddons.length > 0
-                    ? `À ajouter (${missingAddons.length} disponible${missingAddons.length > 1 ? "s" : ""})`
+                    ? `Addons du pack à ajouter (${missingAddons.length} disponible${missingAddons.length > 1 ? "s" : ""})`
                     : "Aucun addon à ajouter"}
                 </span>
 
                 {missingAddons.length === 0 ? (
                   <p className="rounded-xl border border-surface-border/50 bg-surface/50 px-3.5 py-3 text-[11px] leading-relaxed text-mist-400">
                     {retiredAddons.length > 0 || upgradableAddons.length > 0
-                      ? "Tous les addons du pack sont déjà installés. La mise à jour actualisera les collections et appliquera le nettoyage ci-dessus."
-                      : "Tous les addons du pack sont déjà installés sur ce profil. La mise à jour se limitera aux collections."}
+                      ? "Tous les addons du pack sont déjà installés. La mise à jour actualisera votre écran d'accueil et appliquera le nettoyage ci-dessus."
+                      : "Tous les addons du pack sont déjà installés sur ce profil."}
                   </p>
                 ) : (
                   missingAddons.map((addon) => (
@@ -1099,7 +1214,9 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
                   key={addon.id}
                   className="rounded-2xl border border-surface-border/50 bg-surface-elevated/60 p-4 space-y-3"
                 >
-                  <span className="text-xs font-bold text-mist-100">{addon.manifestLabel}</span>
+                  <span className="text-xs font-bold text-mist-100 block">
+                    {addon.manifestLabel}
+                  </span>
                   <input
                     type="text"
                     name={`focale-manifest-${addon.id}`}
@@ -1111,6 +1228,7 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
                       setManifestUrls((current) => ({ ...current, [addon.id]: e.target.value }))
                     }
                     placeholder="https://…/manifest.json"
+                    aria-label={addon.manifestLabel}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm focus:border-gold-500 focus:outline-hidden"
                   />
                   <p className="text-[11px] leading-relaxed text-mist-400">{addon.manifestHint}</p>
@@ -1119,32 +1237,40 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
                       href={addon.manifestLink.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-sage-300 hover:text-sage-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sage-400/70"
+                      className="inline-flex min-h-[36px] items-center gap-1.5 text-[11px] font-semibold text-sage-300 hover:text-sage-200 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-sage-400/70"
                     >
                       <span>{addon.manifestLink.label}</span>
                       <ExternalLink className="w-3 h-3" />
                     </a>
                   )}
+                  <ManifestVerifyControl
+                    name={addon.name}
+                    rawUrl={manifestUrls[addon.id] ?? ""}
+                    resolveUrl={(raw) => resolveManifestUrlForAddon(addon.id, raw)}
+                    invalidMessage={invalidManifestMessageForAddon(addon)}
+                  />
                 </div>
               ))}
 
               {needs.debrid && (
                 <div className="rounded-2xl border border-surface-border/50 bg-surface-elevated/60 p-4 space-y-3">
-                  <span className="text-xs font-bold text-mist-100">Clé du débrideur</span>
+                  <span className="text-xs font-bold text-mist-100 block">Clé du débrideur</span>
                   {storedDebrid ? (
                     <p className="flex items-start gap-2 text-[11px] leading-relaxed text-sage-300">
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                       <span>
-                        Clé {storedDebrid.label} déjà enregistrée dans ce profil :
-                        elle est réutilisée pour les addons compatibles cochés,
-                        rien à ressaisir.
+                        Clé {storedDebrid.label} déjà enregistrée dans ce profil : elle est
+                        réutilisée pour les addons compatibles cochés, rien à ressaisir.
                       </span>
                     </p>
                   ) : (
                     <>
                       <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-mist-100">Débrideur</label>
+                        <label htmlFor={debridProviderId} className="text-xs font-bold text-mist-100 block">
+                          Débrideur
+                        </label>
                         <select
+                          id={debridProviderId}
                           value={debridProvider}
                           onChange={(e) => setDebridProvider(e.target.value as DebridProviderId)}
                           className="w-full rounded-xl border border-surface-border bg-surface px-3.5 py-2.5 text-sm text-mist-100 focus:border-gold-500 focus:outline-hidden"
@@ -1157,24 +1283,41 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
                         </select>
                       </div>
                       <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-mist-100">
+                        <label htmlFor={debridKeyId} className="text-xs font-bold text-mist-100 block">
                           Clé API du débrideur
                         </label>
-                        <input
-                          type="password"
+                        <PasswordInput
+                          id={debridKeyId}
                           name="focale-debrid-key"
                           autoComplete="new-password"
                           spellCheck={false}
                           value={debridKey}
                           onChange={(e) => setDebridKey(e.target.value)}
                           placeholder="Collez votre clé API…"
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm focus:border-gold-500 focus:outline-hidden"
+                          revealLabel="Afficher la clé du débrideur"
+                          hideLabel="Masquer la clé du débrideur"
                         />
                         <p className="text-[11px] leading-relaxed text-mist-400">
                           {debridProvider === "torbox" || debridProvider === "alldebrid"
                             ? "Une seule clé suffit : la même valeur alimente Torrentio, Comet et UwU-FR."
                             : "Une seule clé suffit : la même valeur alimente Torrentio et Comet (UwU-FR n'accepte que TorBox ou AllDebrid)."}
                         </p>
+                        {debridProvider === "alldebrid" && (
+                          <DebridKeyTest
+                            apiKey={debridKey}
+                            label="AllDebrid"
+                            hint="Le test part de votre navigateur : il vérifie la clé et que votre connexion n'est pas bloquée."
+                            check={checkAlldebridKey}
+                          />
+                        )}
+                        {debridProvider === "premiumize" && (
+                          <DebridKeyTest
+                            apiKey={debridKey}
+                            label="Premiumize"
+                            hint="Le test part de votre navigateur : il vérifie la clé et que votre abonnement est actif."
+                            check={checkPremiumizeKey}
+                          />
+                        )}
                       </div>
                     </>
                   )}
@@ -1183,48 +1326,71 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
 
               {needs.tmdb && (
                 <div className="rounded-2xl border border-surface-border/50 bg-surface-elevated/60 p-4 space-y-3">
-                  <span className="text-xs font-bold text-mist-100">Clé TMDB</span>
+                  <label htmlFor={tmdbKeyId} className="text-xs font-bold text-mist-100 block">
+                    Clé TMDB
+                  </label>
                   {storedTmdb ? (
                     <p className="flex items-start gap-2 text-[11px] leading-relaxed text-sage-300">
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                       <span>
-                        Clé TMDB déjà enregistrée dans ce profil : elle est
-                        réutilisée pour tous les addons cochés, rien à ressaisir.
+                        Clé TMDB déjà enregistrée dans ce profil : elle est réutilisée pour tous
+                        les addons cochés, rien à ressaisir.
                       </span>
                     </p>
                   ) : (
                     <>
-                      <input
-                        type="password"
+                      <PasswordInput
+                        id={tmdbKeyId}
                         name="focale-tmdb-key"
                         autoComplete="new-password"
                         spellCheck={false}
                         value={tmdbKey}
                         onChange={(e) => setTmdbKey(e.target.value)}
                         placeholder="Collez votre clé API TMDB…"
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-surface-border text-mist-100 text-sm focus:border-gold-500 focus:outline-hidden"
+                        revealLabel="Afficher la clé TMDB"
+                        hideLabel="Masquer la clé TMDB"
                       />
                       <p className="text-[11px] leading-relaxed text-mist-400">
-                        Elle sert à Loostream et UwU-FR : une seule fois pour les
-                        deux.
+                        Elle sert à Loostream et UwU-FR, et sera aussi enregistrée dans votre
+                        profil pour Nuvio Desktop.
                       </p>
                     </>
                   )}
                 </div>
               )}
 
+              <label className="flex items-start gap-3 rounded-2xl border border-surface-border/60 bg-surface/50 px-4 py-3.5 transition-colors hover:border-gold-500/40 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={reapplyFrenchDefaults}
+                  onChange={(event) => setReapplyFrenchDefaults(event.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-gold-400 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70"
+                />
+                <span className="space-y-0.5">
+                  <span className="block text-xs font-bold text-mist-100">
+                    Réappliquer les réglages français par défaut (optionnel)
+                  </span>
+                  <span className="block text-[11px] leading-relaxed text-mist-400">
+                    Remet l&apos;audio VF prioritaire, les sous-titres français forcés, les fiches
+                    TMDB FR et les notes MDBList sur TV, mobile et ordinateur. Laissez décoché
+                    pour conserver vos préférences actuelles.
+                  </span>
+                </span>
+              </label>
+
               <div className="rounded-2xl border border-surface-border/50 bg-surface/50 p-4 flex items-start gap-3">
                 <Info className="w-4 h-4 shrink-0 text-mist-400 mt-0.5" />
                 <div className="text-[11px] leading-relaxed text-mist-400">
                   <strong className="text-mist-300 block mb-0.5">
-                    Un addon ne se réinstalle pas d&apos;ici
+                    Besoin de recréer AIO Metadata ou changer de débrideur ?
                   </strong>
                   {ASSISTANT_ONLY_ADDONS.map((addon) => (
                     <span key={addon.name} className="block">
                       {addon.name} : {addon.reason}
                     </span>
                   ))}{" "}
-                  Passez par « Configurer mon Nuvio » s&apos;il lui manque.
+                  Passez par « Configurer mon Nuvio » sur ce même profil : vos clés et liens
+                  existants y sont repris automatiquement.
                 </div>
               </div>
 
@@ -1235,24 +1401,17 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
                     setErrorMessage("");
                     setViewState("form");
                   }}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-mist-300 border border-surface-border glass-panel hover:bg-surface-hover transition-colors"
+                  className="inline-flex min-h-[44px] items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-mist-300 border border-surface-border glass-panel hover:bg-surface-hover transition-colors"
                 >
                   <span>Identifiants</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleUpdate}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-gold-400 py-3.5 text-sm font-semibold text-ink transition-colors hover:bg-gold-300"
+                  className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-lg bg-gold-400 px-4 py-3 text-sm font-semibold text-ink transition-colors hover:bg-gold-300"
                 >
-                  <Sparkles className="w-4 h-4" />
-                  <span>
-                    Mettre à jour les collections
-                    {selectedIds.length > 0
-                      ? ` et installer ${selectedIds.length} addon${selectedIds.length > 1 ? "s" : ""}`
-                      : retiredAddons.length > 0 || upgradableAddons.length > 0
-                        ? " et actualiser les addons"
-                        : ""}
-                  </span>
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <span>{actionButtonLabel}</span>
                 </button>
               </div>
             </div>
@@ -1277,8 +1436,7 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
               </div>
 
               <div className="text-xs text-mist-500">
-                Échange avec Nuvio en cours. Laissez cette fenêtre ouverte quelques
-                secondes…
+                Échange avec Nuvio en cours. Laissez cette fenêtre ouverte quelques secondes…
               </div>
             </div>
           )}
@@ -1293,9 +1451,9 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
                 <h4 className="display text-3xl text-mist-100">Profil mis à jour</h4>
                 <p className="text-sm text-mist-300 mt-2 max-w-md mx-auto leading-relaxed">
                   Le profil{" "}
-                  <strong className="text-sage-400">{target?.profileName}</strong>{" "}
-                  contient la version à jour des {stats.totalCollections} collections
-                  francophones et de leurs {stats.totalFolders} dossiers
+                  <strong className="text-sage-400">{target?.profileName}</strong> contient la
+                  version à jour des {stats.totalCollections} catégories et {stats.totalFolders}{" "}
+                  rubriques
                   {installedNames.length > 0
                     ? `, plus ${installedNames.length} addon${installedNames.length > 1 ? "s" : ""} : ${installedNames.join(", ")}`
                     : ""}
@@ -1305,17 +1463,18 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
                   {removedNames.length > 0
                     ? ` ; retirés : ${removedNames.join(", ")}`
                     : ""}
+                  {reappliedDefaults ? " ; réglages français réappliqués" : ""}
                   {installedNames.length === 0 &&
                   upgradedNames.length === 0 &&
-                  removedNames.length === 0
+                  removedNames.length === 0 &&
+                  !reappliedDefaults
                     ? ", sans changement d'addon : le pack était déjà à jour."
                     : "."}
                 </p>
                 {skippedNames.length > 0 && (
                   <p className="text-xs text-mist-400 mt-2 max-w-md mx-auto leading-relaxed">
-                    Non installé, manifest indisponible :{" "}
-                    {skippedNames.join(", ")}. Recochez l&apos;addon et relancez
-                    la mise à jour quand il sera de nouveau en ligne.
+                    Non installé, manifest indisponible : {skippedNames.join(", ")}. Recochez
+                    l&apos;addon et relancez la mise à jour quand il sera de nouveau en ligne.
                   </p>
                 )}
               </div>
@@ -1327,18 +1486,16 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
                 </span>
                 <ul className="list-disc list-inside space-y-1.5 text-mist-400">
                   <li>
-                    Les collections du profil affichent la nouvelle version à sa
-                    prochaine synchronisation. Rien à réinstaller, votre lien de
-                    manifest reste le même.
+                    Votre écran d&apos;accueil affiche la nouvelle version à la prochaine
+                    synchronisation de Nuvio, rien à réinstaller.
                   </li>
                   <li>
-                    Les réglages du profil et vos autres addons personnels sont
-                    conservés. Les changements d&apos;addons apparaissent dans
-                    Nuvio à sa prochaine synchronisation.
+                    Vos clés et vos autres addons personnels sont conservés. Les changements
+                    d&apos;addons apparaissent aussitôt après synchronisation.
                   </li>
                   <li>
-                    Cette fenêtre reste ouverte depuis la page d&apos;accueil : vous
-                    pouvez la relancer à tout moment.
+                    Vous pouvez relancer « Mettre à jour » à tout moment depuis la barre du haut
+                    ou la page d&apos;accueil.
                   </li>
                 </ul>
               </div>
@@ -1361,7 +1518,7 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
               <button
                 type="button"
                 onClick={onClose}
-                className="px-8 py-3 rounded-xl font-bold text-mist-100 bg-gold-600 hover:bg-gold-500 shadow-glow transition-all"
+                className="min-h-[44px] px-8 py-3 rounded-xl font-bold text-ink bg-gold-400 hover:bg-gold-300 shadow-glow transition-all"
               >
                 Fermer
               </button>

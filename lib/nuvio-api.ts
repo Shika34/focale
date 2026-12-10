@@ -109,7 +109,7 @@ async function rpc(path: string, token: string, body: Record<string, unknown>) {
  * (`provider` + `credential_json.api_key`, via les RPC `sync_*_provider_credentials`).
  * Les identifiants de débrideur sont préfixés `debrid:` puis le nom interne du
  * fournisseur côté Nuvio : `torbox`, `premiumize` et `realdebrid`
- * (`DebridProviders` du client Nuvio — Premiumize s'affiche dans ses services
+ * (`DebridProviders` du client Nuvio : Premiumize s'affiche dans ses services
  * connectés, Real-Debrid non, mais les trois acceptent une clé API). AllDebrid
  * n'a pas d'entrée : Nuvio ne le connaît pas du tout.
  */
