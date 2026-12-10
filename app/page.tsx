@@ -25,9 +25,9 @@ const SHOTS = [
     mobileSrc: "/images/Nuvio-capture2-800.webp",
     width: 1211,
     height: 579,
-    title: "Vos collections thématiques",
+    title: "Des rayons classés par envie",
     description:
-      `Humeurs et ambiances, Basé sur, Collections de films : ${collectionCounts.collections} collections et ${collectionCounts.folders} dossiers organisés pour toute la famille.`,
+      "Humeurs et ambiances, sagas de films, studios, chaînes TV : tout est rangé par grandes catégories et rubriques, comme sur une plateforme de streaming.",
     alt: "Collections Nuvio : rangées Humeurs et ambiances, Basé sur et Collections de films.",
   },
 ];
@@ -36,12 +36,12 @@ const WITHOUT_FOCALE = [
   "Application vide au premier lancement : aucun catalogue ni source vidéo.",
   "Interface, fiches de films, pistes audio et sous-titres réglés en anglais par défaut.",
   "Addons à chercher, configurer et relier un par un sur plusieurs sites (1 à 2 heures).",
-  "Aucun classement France (Netflix, Prime, Disney+, Canal+, HBO Max) ni dossiers francophones.",
+  "Aucun écran d'accueil organisé ni Top 10 France (Netflix, Prime, Disney+, Canal+, HBO Max).",
   "Risque d'empiler des addons hors ligne ou mal réglés qui tournent en chargement infini.",
 ];
 
 const WITH_FOCALE = [
-  `${collectionCounts.collections} collections et ${collectionCounts.folders} dossiers francophones (${collectionCounts.sources.toLocaleString("fr-FR")} rangées) installés d'un coup.`,
+  `Un écran d'accueil complet en français : ${collectionCounts.collections} grandes catégories (plateformes, genres, chaînes, studios, sagas) regroupant ${collectionCounts.folders} rubriques et ${collectionCounts.sources.toLocaleString("fr-FR")} rangées de films et séries.`,
   "Français par défaut sur TV, mobile et ordinateur : fiches TMDB FR, audio VF prioritaire et sous-titres forcés.",
   "Addons configurés et pré-vérifiés automatiquement avec vos clés (AIO Metadata, Torrentio, Comet, SubSense, Loostream, UwU-FR).",
   "Support complet de vos profils Lumio, StreamFusion et Bingecat, plus accès natif à Bibliothèque → Cloud sur TorBox.",
@@ -112,11 +112,11 @@ const SECTIONS = [
   },
   {
     href: "/collections",
-    label: "Collections",
-    title: `${collectionCounts.collections} collections, ${collectionCounts.folders} dossiers`,
+    label: "Catalogue inclus",
+    title: `${collectionCounts.folders} rubriques classées en français`,
     description:
-      "Parcourez toutes les plateformes, chaînes, genres, humeurs et sagas francophones qui arriveront dans votre profil Nuvio.",
-    meta: `${collectionCounts.folders} dossiers`,
+      `Parcourez en avance les ${collectionCounts.collections} catégories (plateformes, chaînes, genres, humeurs, sagas) qui rempliront votre écran d'accueil Nuvio.`,
+    meta: `${collectionCounts.folders} rubriques`,
   },
 ];
 
@@ -137,7 +137,7 @@ export default function HomePage() {
             href="/collections"
             className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-medium text-gold-300 underline decoration-line underline-offset-4 transition-colors hover:text-gold-200"
           >
-            <span>Explorer les {collectionCounts.folders} dossiers</span>
+            <span>Voir les {collectionCounts.folders} rubriques incluses</span>
             <ArrowUpRight className="h-4 w-4" />
           </Link>
         </div>

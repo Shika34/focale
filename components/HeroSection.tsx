@@ -39,7 +39,7 @@ const PUZZLE_PIECES = [
     badge: "Gratuit",
     icon: Sparkles,
     description:
-      "L'assistant qui relie tout en français en un seul envoi : 18 collections, 783 dossiers, audio VF, sous-titres forcés et addons prêts à l'emploi.",
+      "L'assistant qui remplit et règle tout en un seul envoi : un écran d'accueil classé en français (Netflix, Prime, Disney+, genres, sagas…), audio VF, sous-titres forcés et sources prêtes à l'emploi.",
   },
 ] as const;
 
@@ -78,9 +78,10 @@ export function HeroSection() {
               lecteur vidéo gratuit sur TV, mobile et ordinateur, mais il arrive
               vide et en anglais.{" "}
               <strong className="font-medium text-mist-100">Focale</strong> le
-              configure pour vous en 4 étapes : {stats.totalCollections}{" "}
-              collections francophones ({stats.totalFolders} dossiers), sources
-              VF/VOSTFR et réglages français appliqués partout.
+              configure pour vous en 4 étapes : un écran d&apos;accueil tout
+              prêt en français ({stats.totalFolders} rubriques par plateformes,
+              genres, chaînes et sagas), des sources VF/VOSTFR et l&apos;audio
+              français activé partout.
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">

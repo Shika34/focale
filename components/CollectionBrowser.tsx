@@ -81,10 +81,13 @@ export function CollectionBrowser({ collections }: CollectionBrowserProps) {
             <span>Catalogue des collections</span>
           </h1>
           <p className="text-mist-300 text-sm mt-3 leading-relaxed">
-            Voici les {collectionCounts.collections} catégories et{" "}
-            {collectionCounts.folders} dossiers francophones ({collectionCounts.sources.toLocaleString("fr-FR")}{" "}
-            rangées) que l&apos;assistant installe en un bloc dans votre profil
-            Nuvio. Cliquez sur un dossier pour voir un aperçu de ses rangées.
+            Dans Nuvio, votre écran d&apos;accueil est organisé en grandes
+            catégories (collections) et en rubriques (dossiers comme Netflix,
+            Action, Marvel ou Canal+). Voici les {collectionCounts.collections}{" "}
+            catégories et {collectionCounts.folders} rubriques (
+            {collectionCounts.sources.toLocaleString("fr-FR")} rangées de films
+            et séries) que Focale installe automatiquement. Cliquez sur une
+            rubrique pour voir un aperçu de son contenu.
           </p>
         </div>
 
