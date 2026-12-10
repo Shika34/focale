@@ -73,14 +73,18 @@ export function CollectionBrowser({ collections }: CollectionBrowserProps) {
   return (
     <div id="collections" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
       {/* Header Controls */}
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-8">
-        <div>
-          <h2 className="display text-3xl text-mist-100 sm:text-4xl">
-            <Layers className="w-7 h-7 text-gold-400" />
-            <span>Catalogue des collections Nuvio</span>
-          </h2>
-          <p className="text-mist-400 text-sm mt-1">
-            Explorez les {collectionCounts.collections} collections et {collectionCounts.folders} dossiers francophones intégrés automatiquement dans votre profil.
+      <div className="flex flex-col md:flex-row items-start md:items-end justify-between gap-5 mb-8">
+        <div className="max-w-2xl">
+          <p className="eyebrow">Aperçu de votre accueil Nuvio</p>
+          <h1 className="display mt-3 flex items-center gap-3 text-4xl leading-[1.08] text-mist-100 sm:text-[48px]">
+            <Layers className="w-7 h-7 text-gold-400 shrink-0" />
+            <span>Catalogue des collections</span>
+          </h1>
+          <p className="text-mist-300 text-sm mt-3 leading-relaxed">
+            Voici les {collectionCounts.collections} catégories et{" "}
+            {collectionCounts.folders} dossiers francophones ({collectionCounts.sources.toLocaleString("fr-FR")}{" "}
+            rangées) que l&apos;assistant installe en un bloc dans votre profil
+            Nuvio. Cliquez sur un dossier pour voir un aperçu de ses rangées.
           </p>
         </div>
 
@@ -118,44 +122,52 @@ export function CollectionBrowser({ collections }: CollectionBrowserProps) {
       </div>
 
       {/* Category Pills Slider */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-4 pt-1 no-scrollbar mb-6">
-        <button
-          onClick={() => setSelectedCategory("all")}
-          className={`min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
-            selectedCategory === "all"
-              ? "bg-gold-600 text-mist-100 shadow-glow"
-              : "glass-panel text-mist-300 hover:text-mist-100 hover:bg-surface-hover"
-          }`}
-        >
-          Toutes les catégories ({collections.length})
-        </button>
-
-        {collections.map((col) => (
+      <div className="relative mb-6">
+        <div className="flex items-center gap-2 overflow-x-auto pb-3 pt-1 pr-10 no-scrollbar">
           <button
-            key={col.id}
-            onClick={() => setSelectedCategory(col.id)}
-            className={`min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all ${
-              selectedCategory === col.id
-                ? "bg-gold-600 text-mist-100 shadow-glow"
+            type="button"
+            onClick={() => setSelectedCategory("all")}
+            className={`min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
+              selectedCategory === "all"
+                ? "bg-gold-400 text-ink shadow-glow"
                 : "glass-panel text-mist-300 hover:text-mist-100 hover:bg-surface-hover"
             }`}
           >
-            {col.title} ({col.foldersCount})
+            Toutes les catégories ({collections.length})
           </button>
-        ))}
+
+          {collections.map((col) => (
+            <button
+              key={col.id}
+              type="button"
+              onClick={() => setSelectedCategory(col.id)}
+              className={`min-h-[44px] px-3.5 py-2.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all ${
+                selectedCategory === col.id
+                  ? "bg-gold-400 text-ink shadow-glow"
+                  : "glass-panel text-mist-300 hover:text-mist-100 hover:bg-surface-hover"
+              }`}
+            >
+              {col.title} ({col.foldersCount})
+            </button>
+          ))}
+        </div>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-linear-to-l from-background to-transparent"
+        />
       </div>
 
       {/* Summary Bar */}
       <div className="flex flex-col gap-2 p-4 rounded-xl glass-panel mb-8 text-xs text-mist-300 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <span className="font-semibold text-mist-100">{totalVisibleFolders}</span> dossiers affichés sur{" "}
-          {collectionCounts.folders} · {collectionCounts.sources} sources
+          {collectionCounts.folders} · {collectionCounts.sources.toLocaleString("fr-FR")} rangées
         </div>
         <div className="flex items-center gap-3">
           <a
             href="/nuvio-collections-fr.json"
             download="nuvio-collections-fr.json"
-            className="inline-flex items-center gap-1.5 text-gold-400 hover:text-gold-300 font-semibold"
+            className="inline-flex min-h-[36px] items-center gap-1.5 text-gold-400 hover:text-gold-300 font-semibold"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Télécharger le JSON brut</span>

@@ -102,21 +102,21 @@ export function TorboxPromoBanner() {
           <dl className="mt-3 divide-y divide-line">
             <div className="flex items-baseline justify-between gap-3 py-2.5">
               <dt className="text-sm text-mist-400">12 mois, carte bancaire</dt>
-              <dd className="font-mono text-sm text-mist-100">~36 $</dd>
+              <dd className="shrink-0 whitespace-nowrap font-mono text-sm text-mist-100">~36 $</dd>
             </div>
             <div className="flex items-baseline justify-between gap-3 py-2.5">
               <dt className="text-sm text-mist-400">soit, sur ~15 mois</dt>
-              <dd className="font-mono text-sm text-mist-100">~2,40 $/mois</dd>
+              <dd className="shrink-0 whitespace-nowrap font-mono text-sm text-mist-100">~2,40 $/mois</dd>
             </div>
             <div className="flex items-baseline justify-between gap-3 py-2.5">
               <dt className="text-sm text-mist-400">
                 12 mois, cryptomonnaies <span className="text-mist-500">(coupon -30 %)</span>
               </dt>
-              <dd className="font-mono text-sm text-mist-100">~25,20 $</dd>
+              <dd className="shrink-0 whitespace-nowrap font-mono text-sm text-mist-100">~25,20 $</dd>
             </div>
             <div className="flex items-baseline justify-between gap-3 py-2.5">
               <dt className="text-sm text-mist-400">soit, sur ~15 mois</dt>
-              <dd className="font-mono text-sm text-mist-100">~1,67 $/mois</dd>
+              <dd className="shrink-0 whitespace-nowrap font-mono text-sm text-mist-100">~1,67 $/mois</dd>
             </div>
           </dl>
           <p className="mt-3 text-xs leading-relaxed text-mist-500">
@@ -147,7 +147,7 @@ export function TorboxPromoBanner() {
         </div>
         <button
           onClick={() => copy(COUPON_CODE, "coupon")}
-          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-line bg-ink-600 px-3.5 py-2 text-xs font-medium text-mist-200 transition-colors hover:bg-ink-500"
+          className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-line bg-ink-600 px-4 py-2.5 text-xs font-medium text-mist-200 transition-colors hover:bg-ink-500"
         >
           {copied === "coupon" ? (
             <>

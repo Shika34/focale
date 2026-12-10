@@ -23,6 +23,8 @@
   --color-ink-950: #08080a;
 
   --color-line: #2a2a31;
+  --color-line-strong: #3a3a44;
+  --color-mist-warm: #b9b2a6;
 
   --color-mist-50: #faf8f4;
   --color-mist-100: #f5f2ec;
@@ -96,15 +98,15 @@ body {
   outline-offset: 2px;
 }
 
-/* Texture « salle obscure » : halo doré très discret + grain de pellicule. */
+/* Texture « salle obscure » : halo projecteur doré + grain de pellicule subtil. */
 .film-texture {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 0;
   background:
-    radial-gradient(120% 70% at 50% -10%, rgba(224, 179, 87, 0.07) 0%, transparent 55%),
-    radial-gradient(70% 50% at 100% 100%, rgba(255, 255, 255, 0.02) 0%, transparent 60%);
+    radial-gradient(110% 60% at 50% -15%, rgba(224, 179, 87, 0.1) 0%, transparent 56%),
+    radial-gradient(65% 45% at 100% 95%, rgba(130, 175, 156, 0.04) 0%, transparent 60%);
 }
 
 .film-texture::after {
@@ -116,14 +118,14 @@ body {
   background-size: 160px 160px;
 }
 
-/* Surfaces : aplats, filets fins, aucun flou ni halo coloré. */
+/* Surfaces : aplats profonds, filets nets, aucun halo criard. */
 .glass-panel {
   background: rgba(17, 17, 20, 0.92);
   border: 1px solid var(--color-line);
 }
 
 .glass-card {
-  background: #111114;
+  background: var(--color-ink-800);
   border: 1px solid var(--color-line);
   transition:
     border-color 0.2s ease,
@@ -132,9 +134,26 @@ body {
 }
 
 .glass-card:hover {
-  background: #15151a;
-  border-color: #3a3a44;
+  background: var(--color-ink-700);
+  border-color: var(--color-line-strong);
   transform: translateY(-2px);
+}
+
+/* Carte éditoriale mise en avant avec léger filet projecteur en tête. */
+.cinema-card {
+  position: relative;
+  background: linear-gradient(180deg, rgba(27, 27, 33, 0.92) 0%, rgba(17, 17, 20, 0.96) 100%);
+  border: 1px solid var(--color-line);
+  box-shadow: var(--shadow-panel);
+}
+
+.cinema-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 12% auto 12%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(224, 179, 87, 0.45), transparent);
+  pointer-events: none;
 }
 
 /* Typographie éditoriale */
@@ -155,7 +174,7 @@ body {
 .eyebrow-lg {
   font-size: 13px;
   letter-spacing: 0.14em;
-  color: #b9b2a6;
+  color: var(--color-mist-warm);
 }
 
 .rule {
@@ -180,14 +199,14 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #0c0c0e;
+  background: var(--color-ink);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #2a2a31;
+  background: var(--color-line);
   border-radius: 6px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #3a3a44;
+  background: var(--color-line-strong);
 }

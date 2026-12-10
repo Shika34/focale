@@ -21,22 +21,25 @@ export function Footer() {
             </p>
           </div>
 
-          <div className="flex gap-14">
+          <div className="flex flex-wrap gap-12 sm:gap-16">
             <div>
               <p className="eyebrow">Parcourir</p>
-              <div className="mt-3 flex flex-col gap-2 text-sm">
-                <Link href="/" className="text-mist-300 transition-colors hover:text-gold-300">
+              <div className="mt-3 flex flex-col gap-1 text-sm">
+                <Link
+                  href="/"
+                  className="inline-flex min-h-[36px] items-center text-mist-300 transition-colors hover:text-gold-300"
+                >
                   Accueil
                 </Link>
                 <Link
                   href="/collections"
-                  className="text-mist-300 transition-colors hover:text-gold-300"
+                  className="inline-flex min-h-[36px] items-center text-mist-300 transition-colors hover:text-gold-300"
                 >
                   Collections
                 </Link>
                 <Link
                   href="/tutoriel"
-                  className="text-mist-300 transition-colors hover:text-gold-300"
+                  className="inline-flex min-h-[36px] items-center text-mist-300 transition-colors hover:text-gold-300"
                 >
                   Tutoriels
                 </Link>
@@ -44,7 +47,7 @@ export function Footer() {
                   href={SITE.repo}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-mist-300 transition-colors hover:text-gold-300"
+                  className="inline-flex min-h-[36px] items-center text-mist-300 transition-colors hover:text-gold-300"
                 >
                   Code source
                 </a>
@@ -53,12 +56,12 @@ export function Footer() {
 
             <div>
               <p className="eyebrow">Services</p>
-              <div className="mt-3 flex flex-col gap-2 text-sm">
+              <div className="mt-3 flex flex-col gap-1 text-sm">
                 <a
                   href="https://torbox.app/subscription?referral=49a51e6d-dcf6-47ad-a98d-147f11c4268f"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-mist-300 transition-colors hover:text-gold-300"
+                  className="inline-flex min-h-[36px] items-center text-mist-300 transition-colors hover:text-gold-300"
                 >
                   TorBox
                 </a>
@@ -66,7 +69,7 @@ export function Footer() {
                   href="https://alldebrid.fr/"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-mist-300 transition-colors hover:text-gold-300"
+                  className="inline-flex min-h-[36px] items-center text-mist-300 transition-colors hover:text-gold-300"
                 >
                   AllDebrid
                 </a>
@@ -74,7 +77,7 @@ export function Footer() {
                   href="https://mylumio.tv"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-mist-300 transition-colors hover:text-gold-300"
+                  className="inline-flex min-h-[36px] items-center text-mist-300 transition-colors hover:text-gold-300"
                 >
                   Lumio
                 </a>
@@ -82,7 +85,7 @@ export function Footer() {
                   href="https://imkaptain.github.io/Kaptain-Collection/"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-mist-300 transition-colors hover:text-gold-300"
+                  className="inline-flex min-h-[36px] items-center text-mist-300 transition-colors hover:text-gold-300"
                 >
                   Inspiré de Kaptain
                 </a>
@@ -91,7 +94,7 @@ export function Footer() {
           </div>
         </div>
 
-        <p className="mt-10 border-t border-line pt-6 text-xs leading-relaxed text-mist-500">
+        <p className="mt-10 border-t border-line pt-6 text-xs leading-relaxed text-mist-400">
           {SITE.name} n&apos;héberge ni ne diffuse aucun contenu : la
           configuration s&apos;appuie sur vos propres comptes et services
           (Nuvio, TorBox, AllDebrid, Real-Debrid ou Premiumize, Lumio, AIO
