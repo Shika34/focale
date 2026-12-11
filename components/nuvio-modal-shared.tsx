@@ -16,6 +16,98 @@ export function formatFrenchList(items: string[]): string {
   return `${items.slice(0, -1).join(", ")} et ${items[items.length - 1]}`;
 }
 
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(", ");
+
+/**
+ * Gestion accessible d'une boîte de dialogue modale :
+ * - focus initial et restauration du focus à la fermeture ;
+ * - blocage du défilement de l'arrière-plan ;
+ * - fermeture par Échap (lorsque `canClose` est vrai) ;
+ * - piège de focus clavier (`Tab` / `Shift+Tab`) confiné dans `dialogRef`.
+ */
+export function useModalDialog({
+  dialogRef,
+  initialFocusRef,
+  fallbackFocusRef,
+  onClose,
+  canClose = true,
+}: {
+  dialogRef: RefObject<HTMLElement | null>;
+  initialFocusRef?: RefObject<HTMLElement | null>;
+  fallbackFocusRef?: RefObject<HTMLElement | null>;
+  onClose: () => void;
+  canClose?: boolean;
+}) {
+  const onCloseRef = useRef(onClose);
+  const canCloseRef = useRef(canClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    canCloseRef.current = canClose;
+  }, [onClose, canClose]);
+
+  useEffect(() => {
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    (
+      initialFocusRef?.current ??
+      fallbackFocusRef?.current ??
+      dialogRef.current?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)
+    )?.focus();
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        if (canCloseRef.current) {
+          event.preventDefault();
+          onCloseRef.current();
+        }
+        return;
+      }
+
+      if (event.key !== "Tab" || !dialogRef.current) return;
+
+      const focusables = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+      ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+
+      if (focusables.length === 0) return;
+
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+
+      if (event.shiftKey) {
+        if (active === first || !dialogRef.current.contains(active)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !dialogRef.current.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      previouslyFocused?.focus();
+    };
+    // Montage unique de la modale : les refs gardent les dernières valeurs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+}
+
 export interface LoadedNuvioSession {
   email: string;
   password: string;
@@ -233,10 +325,13 @@ export function ManifestVerifyControl({
           <button
             type="button"
             onClick={() => {
-              navigator.clipboard.writeText(active.url!).then(() => {
-                setCopied(true);
-                setTimeout(() => setCopied(false), 2000);
-              });
+              navigator.clipboard
+                .writeText(active.url!)
+                .then(() => {
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 2000);
+                })
+                .catch(() => undefined);
             }}
             className="min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold text-gold-300 bg-gold-500/10 border border-gold-500/30 hover:bg-gold-500/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
           >

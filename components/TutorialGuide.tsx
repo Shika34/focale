@@ -5,6 +5,7 @@ import { ArrowUpRight, ArrowRight } from "lucide-react";
 import { TorboxPromoBanner } from "@/components/TorboxPromoBanner";
 import { AlldebridPromoBanner } from "@/components/AlldebridPromoBanner";
 import { NuvioConfiguratorModal } from "@/components/NuvioConfiguratorModal";
+import { CollectionsUpdateModal } from "@/components/CollectionsUpdateModal";
 import { PROVIDER_GUIDES, type ProviderGuide } from "@/lib/provider-guides";
 
 const NUVIO_TUTORIAL: ProviderGuide = {
@@ -338,6 +339,7 @@ const TUTORIALS: TutorialEntry[] = [
 
 export function TutorialGuide() {
   const [configModalOpen, setConfigModalOpen] = useState(false);
+  const [updateModalOpen, setUpdateModalOpen] = useState(false);
 
   return (
     <div className="mx-auto max-w-5xl px-5 py-14 sm:px-8 sm:py-20">
@@ -538,6 +540,14 @@ export function TutorialGuide() {
       <NuvioConfiguratorModal
         isOpen={configModalOpen}
         onClose={() => setConfigModalOpen(false)}
+        onSwitchToUpdate={() => {
+          setConfigModalOpen(false);
+          setUpdateModalOpen(true);
+        }}
+      />
+      <CollectionsUpdateModal
+        isOpen={updateModalOpen}
+        onClose={() => setUpdateModalOpen(false)}
       />
     </div>
   );

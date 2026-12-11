@@ -52,10 +52,10 @@ import { PROVIDER_GUIDES, type ProviderGuide } from "@/lib/provider-guides";
 import { preflightManifests } from "@/lib/manifest-preflight";
 import {
   addonHost,
+  effectiveProfileKeys,
   extractProfileAddons,
   FOCALE_ADDONS,
   RETIRED_ADDONS,
-  storedProfileKeys,
 } from "@/lib/focale-addons";
 import type { AddonsSnapshot } from "@/lib/addons-backup";
 import { AddonsUndoPanel } from "@/components/AddonsUndoPanel";
@@ -64,6 +64,7 @@ import {
   formatFrenchList,
   ManifestVerifyControl,
   PasswordInput,
+  useModalDialog,
   useNuvioProfilesLoader,
 } from "@/components/nuvio-modal-shared";
 
@@ -359,10 +360,13 @@ function AioMetadataField({
             <button
               type="button"
               onClick={() => {
-                navigator.clipboard.writeText(value).then(() => {
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 2000);
-                });
+                navigator.clipboard
+                  .writeText(value)
+                  .then(() => {
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2000);
+                  })
+                  .catch(() => undefined);
               }}
               className="min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold text-gold-300 bg-gold-500/10 border border-gold-500/30 hover:bg-gold-500/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 transition-colors"
             >
@@ -724,6 +728,8 @@ function NuvioConfiguratorDialog({
     items: string[];
   } | null>(null);
   const prefilledProfileKeyRef = useRef<string>("");
+  /** Valeurs posées par le pré-remplissage automatique (effaçables si on change de profil). */
+  const autoFilledRef = useRef<Partial<Record<string, string | boolean>>>({});
   const profileNameRef = useRef(profileName);
   useEffect(() => {
     profileNameRef.current = profileName;
@@ -747,6 +753,7 @@ function NuvioConfiguratorDialog({
   /** Alerte à l'étape 3 si un mot de passe AIO Metadata est saisi sans avoir créé la config. */
   const [aioPendingWarning, setAioPendingWarning] = useState(false);
   const sendingRef = useRef(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -768,17 +775,19 @@ function NuvioConfiguratorDialog({
     premiumizeApiKey: premiumizeKey,
   };
 
-  // Focus initial à l'ouverture, restauration du focus à la fermeture et nettoyage du timer.
-  useEffect(() => {
-    const previouslyFocused =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    (emailInputRef.current ?? closeButtonRef.current)?.focus();
+  useModalDialog({
+    dialogRef,
+    initialFocusRef: emailInputRef,
+    fallbackFocusRef: closeButtonRef,
+    onClose,
+    canClose: viewState !== "installing",
+  });
 
+  useEffect(() => {
     return () => {
       if (successTimeoutRef.current !== null) {
         clearTimeout(successTimeoutRef.current);
       }
-      previouslyFocused?.focus();
     };
   }, []);
 
@@ -786,21 +795,6 @@ function NuvioConfiguratorDialog({
   useEffect(() => {
     scrollContainerRef.current?.scrollTo({ top: 0 });
   }, [step, viewState]);
-
-  // Fermeture au clavier (Échap, bloquée pendant l'envoi) et blocage du scroll arrière-plan.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && viewState !== "installing") onClose();
-    };
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    document.addEventListener("keydown", onKeyDown);
-
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [onClose, viewState]);
 
   /** Crée la configuration AIO Metadata côté serveur, avec les clés de l'étape 2. */
   const createAioMetadataConfig = async (): Promise<string> => {
@@ -861,9 +855,35 @@ function NuvioConfiguratorDialog({
   const currentProfiles = loadedAccountSession?.profiles ?? null;
 
   /**
+   * Efface uniquement les valeurs qui avaient été pré-remplies automatiquement
+   * depuis un autre profil sans avoir été modifiées par l'utilisateur.
+   */
+  const clearPreviousAutoFill = () => {
+    const prev = autoFilledRef.current;
+    if (prev.torboxKey && torboxKey === prev.torboxKey) setTorboxKey("");
+    if (prev.alldebridKey && alldebridKey === prev.alldebridKey) setAlldebridKey("");
+    if (prev.realdebridKey && realdebridKey === prev.realdebridKey) setRealdebridKey("");
+    if (prev.premiumizeKey && premiumizeKey === prev.premiumizeKey) setPremiumizeKey("");
+    if (prev.tmdbKey && tmdbKey === prev.tmdbKey) setTmdbKey("");
+    if (prev.mdblistKey && mdblistKey === prev.mdblistKey) setMdblistKey("");
+    if (prev.aioMetadataUrl && aioMetadataUrl === prev.aioMetadataUrl) setAioMetadataUrl("");
+    if (prev.lumioManifestUrl && lumioManifestUrl === prev.lumioManifestUrl) setLumioManifestUrl("");
+    if (prev.streamFusionManifestUrl && streamFusionManifestUrl === prev.streamFusionManifestUrl) {
+      setStreamFusionManifestUrl("");
+    }
+    if (prev.bingecatManifestUrl && bingecatManifestUrl === prev.bingecatManifestUrl) {
+      setBingecatManifestUrl("");
+    }
+    if (prev.includeUwuFr === true && includeUwuFr === true) setIncludeUwuFr(false);
+    autoFilledRef.current = {};
+    prefilledProfileKeyRef.current = "";
+    setReusedProfileSummary(null);
+  };
+
+  /**
    * Lorsqu'un profil existant est sélectionné à l'étape 1, reprend en lecture
-   * seule ses clés (TMDB, MDBList, débrideur) et ses liens d'addons (AIO
-   * Metadata, Lumio, StreamFusion, Bingecat) dans les champs encore vides.
+   * seule ses clés (TMDB, MDBList, TorBox, AllDebrid, Real-Debrid, Premiumize)
+   * et ses liens d'addons (AIO Metadata, Lumio, StreamFusion, Bingecat).
    */
   const prefillFromExistingProfile = async (
     token: string,
@@ -872,6 +892,9 @@ function NuvioConfiguratorDialog({
   ) => {
     const cacheKey = `${accountEmail.toLowerCase()}::${targetProfile.profile_index}`;
     if (prefilledProfileKeyRef.current === cacheKey) return;
+    if (prefilledProfileKeyRef.current && prefilledProfileKeyRef.current !== cacheKey) {
+      clearPreviousAutoFill();
+    }
     prefilledProfileKeyRef.current = cacheKey;
 
     const [credentials, addons] = await Promise.all([
@@ -879,56 +902,82 @@ function NuvioConfiguratorDialog({
       NuvioApi.getAddons(token, targetProfile.profile_index).catch(() => []),
     ]);
 
-    const storedKeys = storedProfileKeys(credentials);
+    const storedKeys = effectiveProfileKeys(credentials, addons);
     const extracted = extractProfileAddons(addons);
     const items: string[] = [];
+    const auto: Partial<Record<string, string | boolean>> = {};
+    let preferredTab: DebridTabId | null = null;
 
-    if (!torboxKey.trim() && storedKeys.torboxKey) {
+    const canFill = (current: string, prevKey: string) =>
+      !current.trim() || current === autoFilledRef.current[prevKey];
+
+    if (canFill(torboxKey, "torboxKey") && storedKeys.torboxKey) {
       setTorboxKey(storedKeys.torboxKey);
-      setActiveDebridTab("torbox");
+      auto.torboxKey = storedKeys.torboxKey;
+      preferredTab = preferredTab ?? "torbox";
       items.push("TorBox");
     }
-    if (!realdebridKey.trim() && storedKeys.realdebridKey) {
+    if (canFill(alldebridKey, "alldebridKey") && storedKeys.alldebridKey) {
+      setAlldebridKey(storedKeys.alldebridKey);
+      auto.alldebridKey = storedKeys.alldebridKey;
+      preferredTab = preferredTab ?? "alldebrid";
+      items.push("AllDebrid");
+    }
+    if (canFill(realdebridKey, "realdebridKey") && storedKeys.realdebridKey) {
       setRealdebridKey(storedKeys.realdebridKey);
-      if (!storedKeys.torboxKey) setActiveDebridTab("realdebrid");
+      auto.realdebridKey = storedKeys.realdebridKey;
+      preferredTab = preferredTab ?? "realdebrid";
       items.push("Real-Debrid");
     }
-    if (!premiumizeKey.trim() && storedKeys.premiumizeKey) {
+    if (canFill(premiumizeKey, "premiumizeKey") && storedKeys.premiumizeKey) {
       setPremiumizeKey(storedKeys.premiumizeKey);
-      if (!storedKeys.torboxKey && !storedKeys.realdebridKey) setActiveDebridTab("premiumize");
+      auto.premiumizeKey = storedKeys.premiumizeKey;
+      preferredTab = preferredTab ?? "premiumize";
       items.push("Premiumize");
     }
-    if (!tmdbKey.trim() && storedKeys.tmdbKey) {
+    if (preferredTab) {
+      setActiveDebridTab(preferredTab);
+    }
+    if (canFill(tmdbKey, "tmdbKey") && storedKeys.tmdbKey) {
       setTmdbKey(storedKeys.tmdbKey);
+      auto.tmdbKey = storedKeys.tmdbKey;
       items.push("TMDB");
     }
-    if (!mdblistKey.trim() && storedKeys.mdblistKey) {
+    if (canFill(mdblistKey, "mdblistKey") && storedKeys.mdblistKey) {
       setMdblistKey(storedKeys.mdblistKey);
+      auto.mdblistKey = storedKeys.mdblistKey;
       items.push("MDBList");
     }
-    if (!aioMetadataUrl.trim() && extracted.aioMetadataUrl) {
+    if (canFill(aioMetadataUrl, "aioMetadataUrl") && extracted.aioMetadataUrl) {
       setAioMetadataUrl(extracted.aioMetadataUrl);
+      auto.aioMetadataUrl = extracted.aioMetadataUrl;
       items.push("AIO Metadata");
     }
-    if (!lumioManifestUrl.trim() && extracted.lumioManifestUrl) {
+    if (canFill(lumioManifestUrl, "lumioManifestUrl") && extracted.lumioManifestUrl) {
       setLumioManifestUrl(extracted.lumioManifestUrl);
+      auto.lumioManifestUrl = extracted.lumioManifestUrl;
       items.push("Lumio");
     }
-    if (!streamFusionManifestUrl.trim() && extracted.streamFusionManifestUrl) {
+    if (
+      canFill(streamFusionManifestUrl, "streamFusionManifestUrl") &&
+      extracted.streamFusionManifestUrl
+    ) {
       setStreamFusionManifestUrl(extracted.streamFusionManifestUrl);
+      auto.streamFusionManifestUrl = extracted.streamFusionManifestUrl;
       items.push("StreamFusion");
     }
-    if (!bingecatManifestUrl.trim() && extracted.bingecatManifestUrl) {
+    if (canFill(bingecatManifestUrl, "bingecatManifestUrl") && extracted.bingecatManifestUrl) {
       setBingecatManifestUrl(extracted.bingecatManifestUrl);
+      auto.bingecatManifestUrl = extracted.bingecatManifestUrl;
       items.push("Bingecat");
     }
-    if (extracted.hasUwuFr) {
+    if (extracted.hasUwuFr && !includeUwuFr) {
       setIncludeUwuFr(true);
+      auto.includeUwuFr = true;
     }
 
-    if (items.length > 0) {
-      setReusedProfileSummary({ profileName: targetProfile.name, items });
-    }
+    autoFilledRef.current = auto;
+    setReusedProfileSummary(items.length > 0 ? { profileName: targetProfile.name, items } : null);
   };
 
   /**
@@ -1017,6 +1066,8 @@ function NuvioConfiguratorDialog({
         } finally {
           setVerifyingAccount(false);
         }
+      } else if (prefilledProfileKeyRef.current) {
+        clearPreviousAutoFill();
       }
     }
 
@@ -1122,7 +1173,9 @@ function NuvioConfiguratorDialog({
       const bingecatUrl = normaliseBingecatManifestUrl(bingecatManifestUrl);
       if (bingecatUrl) {
         try {
-          const manifestRes = await fetch(bingecatUrl);
+          const manifestRes = await fetch(bingecatUrl, {
+            signal: AbortSignal.timeout(6_000),
+          });
           if (manifestRes.ok) {
             const manifest = (await manifestRes.json()) as BingecatManifest;
             collectionsToPush = attachBingecatRows(collectionsToPush, bingecatRows(manifest));
@@ -1375,6 +1428,7 @@ function NuvioConfiguratorDialog({
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in"
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="configurateur-nuvio-titre"
@@ -1618,6 +1672,9 @@ function NuvioConfiguratorDialog({
                               (p) => p.name.trim().toLowerCase() === "focale",
                             );
                             setProfileName(focaleTaken ? "" : "FOCALE");
+                            if (prefilledProfileKeyRef.current) {
+                              clearPreviousAutoFill();
+                            }
                             setErrorMessage("");
                           }}
                           className={`min-h-[44px] flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 ${
@@ -1786,7 +1843,7 @@ function NuvioConfiguratorDialog({
                         aria-label="Choisir votre débrideur"
                         className="flex flex-wrap gap-2"
                       >
-                        {DEBRID_TABS.map((tab) => {
+                        {DEBRID_TABS.map((tab, tabIndex) => {
                           const hasKey =
                             (tab.id === "torbox" && Boolean(torboxKey.trim())) ||
                             (tab.id === "alldebrid" && Boolean(alldebridKey.trim())) ||
@@ -1796,12 +1853,27 @@ function NuvioConfiguratorDialog({
                           return (
                             <button
                               key={tab.id}
+                              id={`cfg-debrid-tab-${tab.id}`}
                               type="button"
                               role="tab"
                               aria-selected={isSelected}
+                              aria-controls={`cfg-debrid-panel-${tab.id}`}
+                              tabIndex={isSelected || (showAllDebrids && tabIndex === 0) ? 0 : -1}
                               onClick={() => {
                                 setShowAllDebrids(false);
                                 setActiveDebridTab(tab.id);
+                              }}
+                              onKeyDown={(event) => {
+                                if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+                                event.preventDefault();
+                                const delta = event.key === "ArrowRight" ? 1 : -1;
+                                const next =
+                                  DEBRID_TABS[
+                                    (tabIndex + delta + DEBRID_TABS.length) % DEBRID_TABS.length
+                                  ];
+                                setShowAllDebrids(false);
+                                setActiveDebridTab(next.id);
+                                document.getElementById(`cfg-debrid-tab-${next.id}`)?.focus();
                               }}
                               className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 ${
                                 isSelected
@@ -1832,74 +1904,98 @@ function NuvioConfiguratorDialog({
                     </div>
 
                     {(showAllDebrids || activeDebridTab === "torbox") && (
-                      <GuideField
-                        label="TorBox"
-                        description="Débride vos flux via votre compte TorBox. Nuvio l'intègre nativement (avec Bibliothèque → Cloud), et le parrainage offre jusqu'à 84 jours."
-                        value={torboxKey}
-                        placeholder="Collez votre clé API TorBox…"
-                        guide={PROVIDER_GUIDES.torbox}
-                        secret
-                        onChange={(value) => {
-                          setTorboxKey(value);
-                          setMissingKeysWarning(null);
-                        }}
-                      />
+                      <div
+                        id="cfg-debrid-panel-torbox"
+                        role={showAllDebrids ? undefined : "tabpanel"}
+                        aria-labelledby={showAllDebrids ? undefined : "cfg-debrid-tab-torbox"}
+                      >
+                        <GuideField
+                          label="TorBox"
+                          description="Débride vos flux via votre compte TorBox. Nuvio l'intègre nativement (avec Bibliothèque → Cloud), et le parrainage offre jusqu'à 84 jours."
+                          value={torboxKey}
+                          placeholder="Collez votre clé API TorBox…"
+                          guide={PROVIDER_GUIDES.torbox}
+                          secret
+                          onChange={(value) => {
+                            setTorboxKey(value);
+                            setMissingKeysWarning(null);
+                          }}
+                        />
+                      </div>
                     )}
                     {(showAllDebrids || activeDebridTab === "alldebrid") && (
-                      <GuideField
-                        label="AllDebrid"
-                        description="Votre clé AllDebrid alimente Torrentio, Comet et UwU-FR, comme celle de TorBox. Vous pouvez renseigner plusieurs débrideurs si vous avez plusieurs comptes."
-                        value={alldebridKey}
-                        placeholder="Collez votre clé API AllDebrid…"
-                        guide={PROVIDER_GUIDES.alldebrid}
-                        secret
-                        onChange={(value) => {
-                          setAlldebridKey(value);
-                          setMissingKeysWarning(null);
-                        }}
+                      <div
+                        id="cfg-debrid-panel-alldebrid"
+                        role={showAllDebrids ? undefined : "tabpanel"}
+                        aria-labelledby={showAllDebrids ? undefined : "cfg-debrid-tab-alldebrid"}
                       >
-                        <DebridKeyTest
-                          apiKey={alldebridKey}
+                        <GuideField
                           label="AllDebrid"
-                          hint="Le test part de votre navigateur : il vérifie la clé et que votre connexion n'est pas bloquée par AllDebrid."
-                          check={checkAlldebridKey}
-                        />
-                      </GuideField>
+                          description="Votre clé AllDebrid alimente Torrentio, Comet et UwU-FR, comme celle de TorBox. Vous pouvez renseigner plusieurs débrideurs si vous avez plusieurs comptes."
+                          value={alldebridKey}
+                          placeholder="Collez votre clé API AllDebrid…"
+                          guide={PROVIDER_GUIDES.alldebrid}
+                          secret
+                          onChange={(value) => {
+                            setAlldebridKey(value);
+                            setMissingKeysWarning(null);
+                          }}
+                        >
+                          <DebridKeyTest
+                            apiKey={alldebridKey}
+                            label="AllDebrid"
+                            hint="Le test part de votre navigateur : il vérifie la clé et que votre connexion n'est pas bloquée par AllDebrid."
+                            check={checkAlldebridKey}
+                          />
+                        </GuideField>
+                      </div>
                     )}
                     {(showAllDebrids || activeDebridTab === "realdebrid") && (
-                      <GuideField
-                        label="Real-Debrid"
-                        description="Votre clé Real-Debrid alimente Torrentio et Comet. Nuvio l'accepte aussi dans votre profil, sans l'afficher dans ses services connectés."
-                        value={realdebridKey}
-                        placeholder="Collez votre jeton privé Real-Debrid…"
-                        guide={PROVIDER_GUIDES.realdebrid}
-                        secret
-                        onChange={(value) => {
-                          setRealdebridKey(value);
-                          setMissingKeysWarning(null);
-                        }}
-                      />
+                      <div
+                        id="cfg-debrid-panel-realdebrid"
+                        role={showAllDebrids ? undefined : "tabpanel"}
+                        aria-labelledby={showAllDebrids ? undefined : "cfg-debrid-tab-realdebrid"}
+                      >
+                        <GuideField
+                          label="Real-Debrid"
+                          description="Votre clé Real-Debrid alimente Torrentio et Comet. Nuvio l'accepte aussi dans votre profil, sans l'afficher dans ses services connectés."
+                          value={realdebridKey}
+                          placeholder="Collez votre jeton privé Real-Debrid…"
+                          guide={PROVIDER_GUIDES.realdebrid}
+                          secret
+                          onChange={(value) => {
+                            setRealdebridKey(value);
+                            setMissingKeysWarning(null);
+                          }}
+                        />
+                      </div>
                     )}
                     {(showAllDebrids || activeDebridTab === "premiumize") && (
-                      <GuideField
-                        label="Premiumize"
-                        description="Votre clé Premiumize alimente Torrentio et Comet. Nuvio l'intègre nativement, comme TorBox."
-                        value={premiumizeKey}
-                        placeholder="Collez votre clé API Premiumize…"
-                        guide={PROVIDER_GUIDES.premiumize}
-                        secret
-                        onChange={(value) => {
-                          setPremiumizeKey(value);
-                          setMissingKeysWarning(null);
-                        }}
+                      <div
+                        id="cfg-debrid-panel-premiumize"
+                        role={showAllDebrids ? undefined : "tabpanel"}
+                        aria-labelledby={showAllDebrids ? undefined : "cfg-debrid-tab-premiumize"}
                       >
-                        <DebridKeyTest
-                          apiKey={premiumizeKey}
+                        <GuideField
                           label="Premiumize"
-                          hint="Le test part de votre navigateur : il vérifie la clé et que votre abonnement est actif."
-                          check={checkPremiumizeKey}
-                        />
-                      </GuideField>
+                          description="Votre clé Premiumize alimente Torrentio et Comet. Nuvio l'intègre nativement, comme TorBox."
+                          value={premiumizeKey}
+                          placeholder="Collez votre clé API Premiumize…"
+                          guide={PROVIDER_GUIDES.premiumize}
+                          secret
+                          onChange={(value) => {
+                            setPremiumizeKey(value);
+                            setMissingKeysWarning(null);
+                          }}
+                        >
+                          <DebridKeyTest
+                            apiKey={premiumizeKey}
+                            label="Premiumize"
+                            hint="Le test part de votre navigateur : il vérifie la clé et que votre abonnement est actif."
+                            check={checkPremiumizeKey}
+                          />
+                        </GuideField>
+                      </div>
                     )}
                   </div>
 

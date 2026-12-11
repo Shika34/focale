@@ -350,6 +350,178 @@ export function storedProfileKeys(
   };
 }
 
+/** Clés retrouvées dans les URLs de manifests Focale déjà installés sur le profil. */
+export interface ExtractedManifestKeys {
+  torboxKey: string;
+  alldebridKey: string;
+  realdebridKey: string;
+  premiumizeKey: string;
+  tmdbKey: string;
+}
+
+function decodeBase64PathJson(url: string): Record<string, unknown> | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url.trim());
+  } catch {
+    return null;
+  }
+  const segments = parsed.pathname.split("/").filter(Boolean);
+  if (segments.length !== 2 || segments[1].toLowerCase() !== "manifest.json") return null;
+
+  const raw = decodeURIComponent(segments[0]).replace(/-/g, "+").replace(/_/g, "/");
+  const padding = raw.length % 4 === 0 ? "" : "=".repeat(4 - (raw.length % 4));
+  try {
+    const binary = atob(`${raw}${padding}`);
+    const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+    const decoded: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    return decoded && typeof decoded === "object" && !Array.isArray(decoded)
+      ? (decoded as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Relit en lecture seule les clés API déjà encodées dans les manifests Focale
+ * installés (Torrentio, Comet, Loostream, UwU-FR). Indispensable pour AllDebrid
+ * (que Nuvio ne stocke jamais dans `provider_credentials`) et pour les anciens
+ * profils.
+ */
+export function extractKeysFromInstalledAddons(
+  installed: readonly InstalledAddon[],
+): ExtractedManifestKeys {
+  const found: ExtractedManifestKeys = {
+    torboxKey: "",
+    alldebridKey: "",
+    realdebridKey: "",
+    premiumizeKey: "",
+    tmdbKey: "",
+  };
+
+  const setIfEmpty = (field: keyof ExtractedManifestKeys, raw: unknown) => {
+    if (found[field]) return;
+    if (typeof raw !== "string") return;
+    const clean = raw.trim();
+    if (clean) found[field] = clean;
+  };
+
+  for (const row of installed) {
+    const host = addonHost(row.url);
+
+    if (host === "torrentio.strem.fun") {
+      try {
+        const parsed = new URL(row.url.trim());
+        const segments = parsed.pathname.split("/").filter(Boolean);
+        if (segments.length >= 2 && segments.at(-1)?.toLowerCase() === "manifest.json") {
+          const configPart = decodeURIComponent(segments[0]);
+          for (const entry of configPart.split("|")) {
+            const eq = entry.indexOf("=");
+            if (eq <= 0) continue;
+            const key = entry.slice(0, eq).trim().toLowerCase();
+            const val = entry.slice(eq + 1).trim();
+            if (key === "torbox") setIfEmpty("torboxKey", val);
+            else if (key === "alldebrid") setIfEmpty("alldebridKey", val);
+            else if (key === "realdebrid") setIfEmpty("realdebridKey", val);
+            else if (key === "premiumize") setIfEmpty("premiumizeKey", val);
+          }
+        }
+      } catch {
+        // URL Torrentio non standard : ignorée.
+      }
+      continue;
+    }
+
+    if (host === "comet.elfhosted.com") {
+      const cfg = decodeBase64PathJson(row.url);
+      if (Array.isArray(cfg?.debridServices)) {
+        for (const item of cfg.debridServices) {
+          if (!item || typeof item !== "object") continue;
+          const record = item as { service?: unknown; apiKey?: unknown };
+          const service = typeof record.service === "string" ? record.service.toLowerCase() : "";
+          if (service === "torbox") setIfEmpty("torboxKey", record.apiKey);
+          else if (service === "alldebrid") setIfEmpty("alldebridKey", record.apiKey);
+          else if (service === "realdebrid") setIfEmpty("realdebridKey", record.apiKey);
+          else if (service === "premiumize") setIfEmpty("premiumizeKey", record.apiKey);
+        }
+      }
+      continue;
+    }
+
+    if (host === "loostream.nipva.com") {
+      const cfg = decodeBase64PathJson(row.url);
+      setIfEmpty("tmdbKey", cfg?.tmdbKey);
+      continue;
+    }
+
+    if (host === "uwu.creepso.com") {
+      const cfg = decodeBase64PathJson(row.url);
+      setIfEmpty("torboxKey", cfg?.torbox_key);
+      setIfEmpty("alldebridKey", cfg?.alldebrid_key);
+      setIfEmpty("tmdbKey", cfg?.tmdb_key);
+    }
+  }
+
+  return found;
+}
+
+export interface EffectiveProfileKeys extends StoredProfileKeys {
+  alldebridKey: string;
+}
+
+/**
+ * Fusionne les clés stockées dans le profil Nuvio (prioritaires) avec celles
+ * relues depuis les manifests déjà installés (dont AllDebrid).
+ */
+export function effectiveProfileKeys(
+  credentials: Readonly<Record<string, string>>,
+  installed: readonly InstalledAddon[],
+): EffectiveProfileKeys {
+  const stored = storedProfileKeys(credentials);
+  const fromAddons = extractKeysFromInstalledAddons(installed);
+  return {
+    tmdbKey: stored.tmdbKey || fromAddons.tmdbKey,
+    mdblistKey: stored.mdblistKey,
+    torboxKey: stored.torboxKey || fromAddons.torboxKey,
+    alldebridKey: fromAddons.alldebridKey,
+    realdebridKey: stored.realdebridKey || fromAddons.realdebridKey,
+    premiumizeKey: stored.premiumizeKey || fromAddons.premiumizeKey,
+  };
+}
+
+/**
+ * Clé TMDB effective d'un profil (stockée côté Nuvio, ou à défaut relue depuis
+ * Loostream / UwU-FR déjà installés).
+ */
+export function effectiveTmdbKey(
+  credentials: Readonly<Record<string, string>>,
+  installed: readonly InstalledAddon[],
+): string {
+  return storedTmdbKey(credentials) || extractKeysFromInstalledAddons(installed).tmdbKey;
+}
+
+/**
+ * Clé de débrideur effective d'un profil (stockée côté Nuvio, ou à défaut relue
+ * depuis Torrentio / Comet / UwU-FR, notamment pour AllDebrid).
+ */
+export function effectiveDebridKey(
+  credentials: Readonly<Record<string, string>>,
+  installed: readonly InstalledAddon[],
+): { provider: string; label: string; key: string } | null {
+  const stored = storedDebridKey(credentials);
+  if (stored) return stored;
+
+  const fromAddons = extractKeysFromInstalledAddons(installed);
+  const candidates: readonly { provider: string; label: string; key: string }[] = [
+    { provider: "torbox", label: "TorBox", key: fromAddons.torboxKey },
+    { provider: "alldebrid", label: "AllDebrid", key: fromAddons.alldebridKey },
+    { provider: "realdebrid", label: "Real-Debrid", key: fromAddons.realdebridKey },
+    { provider: "premiumize", label: "Premiumize", key: fromAddons.premiumizeKey },
+  ];
+  return candidates.find((entry) => Boolean(entry.key)) ?? null;
+}
+
 /** Addons personnels et options déjà en place sur un profil Nuvio existant. */
 export interface ExtractedProfileAddons {
   aioMetadataUrl: string;

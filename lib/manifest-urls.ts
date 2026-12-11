@@ -106,12 +106,12 @@ export function debridNames(keys: DebridKeys): string {
   return `${names.slice(0, -1).join(", ")} et ${names[names.length - 1]}`;
 }
 
-/** Encode une config JSON en base64 puis l'insère dans le chemin du manifest. */
+/** Encode une config JSON en base64 UTF-8 puis l'insère dans le chemin du manifest. */
 function base64ManifestUrl(
   baseUrl: string,
   config: Record<string, unknown>,
 ): string {
-  return `${baseUrl}/${btoa(JSON.stringify(config))}/manifest.json`;
+  return `${baseUrl}/${base64Utf8Config(config)}/manifest.json`;
 }
 
 /**

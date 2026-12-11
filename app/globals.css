@@ -182,6 +182,12 @@ body {
   background: var(--color-line);
 }
 
+/* Accélère le rendu initial des 783 cartes de /collections sans casser la recherche navigateur. */
+.collection-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
+}
+
 /* Rangées à défilement horizontal : pas de barre visible (pastilles, onglets). */
 .no-scrollbar {
   scrollbar-width: none;

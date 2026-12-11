@@ -125,7 +125,7 @@ export async function checkAlldebridKey(apiKey: string): Promise<DebridKeyCheck>
   try {
     const response = await fetch(
       `${ALLDEBRID_USER_URL}?agent=focale&apikey=${encodeURIComponent(key)}`,
-      { headers: { Accept: "application/json" } },
+      { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10_000) },
     );
     if (response.status === 429) {
       return {
@@ -196,7 +196,7 @@ export async function checkPremiumizeKey(apiKey: string): Promise<DebridKeyCheck
   try {
     const response = await fetch(
       `${PREMIUMIZE_ACCOUNT_URL}?apikey=${encodeURIComponent(key)}`,
-      { headers: { Accept: "application/json" } },
+      { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(10_000) },
     );
     if (response.status === 429) {
       return {

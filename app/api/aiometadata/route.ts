@@ -54,9 +54,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Requête trop volumineuse." }, { status: 413 });
   }
 
+  let rawBody: string;
+  try {
+    rawBody = await request.text();
+  } catch {
+    return NextResponse.json({ error: "Requête invalide." }, { status: 400 });
+  }
+
+  if (Buffer.byteLength(rawBody, "utf8") > MAX_BODY_BYTES) {
+    return NextResponse.json({ error: "Requête trop volumineuse." }, { status: 413 });
+  }
+
   let body: SaveRequest;
   try {
-    body = await request.json();
+    const parsed: unknown = JSON.parse(rawBody);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return NextResponse.json({ error: "Requête invalide." }, { status: 400 });
+    }
+    body = parsed as SaveRequest;
   } catch {
     return NextResponse.json({ error: "Requête invalide." }, { status: 400 });
   }
@@ -120,7 +135,10 @@ export async function POST(request: Request) {
       );
     }
 
-    return NextResponse.json({ manifestUrl: data.installUrl, userUUID: data.userUUID });
+    return NextResponse.json(
+      { manifestUrl: data.installUrl, userUUID: data.userUUID },
+      { headers: { "Cache-Control": "no-store" } },
+    );
   } catch (error) {
     // Seul le message est journalisé : aucune clé ni configuration n'y figure.
     console.error(

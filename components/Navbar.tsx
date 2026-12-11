@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Aperture, ArrowRight, Menu, RefreshCw, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NuvioConfiguratorModal } from "@/components/NuvioConfiguratorModal";
 import { CollectionsUpdateModal } from "@/components/CollectionsUpdateModal";
 import collectionCounts from "@/lib/collection-counts.json";
@@ -23,6 +23,15 @@ export function Navbar() {
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [mobileMenuOpen]);
 
   return (
     <>
@@ -46,6 +55,7 @@ export function Navbar() {
                 <Link
                   key={link.href}
                   href={link.href}
+                  aria-current={isActive(link.href) ? "page" : undefined}
                   className={`relative rounded-lg px-3.5 py-2 text-sm transition-colors ${
                     isActive(link.href)
                       ? "bg-ink-700/90 text-mist-100"
@@ -102,6 +112,7 @@ export function Navbar() {
                 <Link
                   key={link.href}
                   href={link.href}
+                  aria-current={isActive(link.href) ? "page" : undefined}
                   onClick={() => setMobileMenuOpen(false)}
                   className={`flex min-h-[44px] items-center border-b border-line/60 py-3 text-sm ${
                     isActive(link.href) ? "text-gold-300 font-medium" : "text-mist-300"
@@ -145,6 +156,10 @@ export function Navbar() {
       <NuvioConfiguratorModal
         isOpen={configModalOpen}
         onClose={() => setConfigModalOpen(false)}
+        onSwitchToUpdate={() => {
+          setConfigModalOpen(false);
+          setUpdateModalOpen(true);
+        }}
       />
       <CollectionsUpdateModal
         isOpen={updateModalOpen}

@@ -9,7 +9,7 @@ import { checkAlldebridKey, checkPremiumizeKey } from "@/lib/debrid-key-test";
  * renvoie `premiumUntil` en **nombre** (`1792448800`), alors que l'exemple de
  * la documentation le montre entre guillemets. Les deux formes doivent être
  * acceptées, et un compte premium sans date de fin ne doit pas être pris pour
- * un compte sans abonnement — c'est ce que les autres clients (Torrentio,
+ * un compte sans abonnement : c'est ce que les autres clients (Torrentio,
  * Comet, JDownloader) vérifient : `isPremium` seul.
  */
 
@@ -104,7 +104,7 @@ describe("checkAlldebridKey", () => {
  * renvoie `{ status, customer_id, premium_until }`, avec `premium_until` à
  * `null` sur un compte gratuit, et
  * `{ status: "error", message, code }` (`authentication_failed`) sur une clé
- * refusée — le tout en HTTP 200. La clé part en paramètre `apikey` : l'API
+ * refusée, le tout en HTTP 200. La clé part en paramètre `apikey` : l'API
  * n'autorise pas l'en-tête `Authorization` en pré-vol, donc un test dans le
  * navigateur doit éviter cet en-tête.
  */

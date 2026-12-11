@@ -55,11 +55,19 @@ export default function RootLayout({
   return (
     <html lang="fr" className={`dark ${sans.variable} ${display.variable}`}>
       <body className="bg-background text-mist-100 min-h-screen flex flex-col font-sans antialiased">
+        <a
+          href="#contenu-principal"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-gold-400 focus:px-4 focus:py-2.5 focus:text-xs focus:font-semibold focus:text-ink"
+        >
+          Aller au contenu principal
+        </a>
         <div className="film-texture" />
         <Navbar />
-        <main className="flex-1 relative">{children}</main>
+        <main id="contenu-principal" tabIndex={-1} className="flex-1 relative focus:outline-hidden">
+          {children}
+        </main>
         <Footer />
-        <Analytics />
+        {process.env.VERCEL === "1" ? <Analytics /> : null}
       </body>
     </html>
   );

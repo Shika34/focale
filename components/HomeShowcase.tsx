@@ -41,15 +41,27 @@ export function DebridShowcase() {
         aria-label="Choisir un débrideur à découvrir"
         className="grid gap-2.5 sm:grid-cols-3"
       >
-        {DEBRID_TABS.map((tab) => {
+        {DEBRID_TABS.map((tab, tabIndex) => {
           const selected = activeTab === tab.id;
           return (
             <button
               key={tab.id}
+              id={`home-debrid-tab-${tab.id}`}
               type="button"
               role="tab"
               aria-selected={selected}
+              aria-controls={`home-debrid-panel-${tab.id}`}
+              tabIndex={selected ? 0 : -1}
               onClick={() => setActiveTab(tab.id)}
+              onKeyDown={(event) => {
+                if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+                event.preventDefault();
+                const delta = event.key === "ArrowRight" ? 1 : -1;
+                const next =
+                  DEBRID_TABS[(tabIndex + delta + DEBRID_TABS.length) % DEBRID_TABS.length];
+                setActiveTab(next.id);
+                document.getElementById(`home-debrid-tab-${next.id}`)?.focus();
+              }}
               className={`min-h-[56px] rounded-card border px-4 py-3 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70 ${
                 selected
                   ? "border-gold-400/70 bg-gold-500/10 text-mist-100"
@@ -69,12 +81,33 @@ export function DebridShowcase() {
         })}
       </div>
 
-      {activeTab === "torbox" && <TorboxPromoBanner />}
+      {activeTab === "torbox" && (
+        <div
+          id="home-debrid-panel-torbox"
+          role="tabpanel"
+          aria-labelledby="home-debrid-tab-torbox"
+        >
+          <TorboxPromoBanner />
+        </div>
+      )}
 
-      {activeTab === "alldebrid" && <AlldebridPromoBanner />}
+      {activeTab === "alldebrid" && (
+        <div
+          id="home-debrid-panel-alldebrid"
+          role="tabpanel"
+          aria-labelledby="home-debrid-tab-alldebrid"
+        >
+          <AlldebridPromoBanner />
+        </div>
+      )}
 
       {activeTab === "others" && (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div
+          id="home-debrid-panel-others"
+          role="tabpanel"
+          aria-labelledby="home-debrid-tab-others"
+          className="grid gap-4 md:grid-cols-2"
+        >
           <article className="rounded-card border border-line bg-ink-800 p-6 flex flex-col justify-between gap-5">
             <div className="space-y-3">
               <span className="eyebrow">Débrideur historique</span>
@@ -186,11 +219,15 @@ export function HomeFaq() {
     <div className="divide-y divide-line overflow-hidden rounded-card border border-line bg-ink-800">
       {FAQ_ITEMS.map((item, index) => {
         const isOpen = openIndex === index;
+        const panelId = `home-faq-panel-${index}`;
+        const buttonId = `home-faq-btn-${index}`;
         return (
           <div key={item.question}>
             <button
+              id={buttonId}
               type="button"
               aria-expanded={isOpen}
+              aria-controls={panelId}
               onClick={() => setOpenIndex(isOpen ? null : index)}
               className="flex min-h-[56px] w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-ink-700/60 sm:px-6"
             >
@@ -204,7 +241,12 @@ export function HomeFaq() {
               />
             </button>
             {isOpen && (
-              <div className="px-5 pb-5 text-sm leading-relaxed text-mist-300 sm:px-6">
+              <div
+                id={panelId}
+                role="region"
+                aria-labelledby={buttonId}
+                className="px-5 pb-5 text-sm leading-relaxed text-mist-300 sm:px-6"
+              >
                 {item.answer}
               </div>
             )}

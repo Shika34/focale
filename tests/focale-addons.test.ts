@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   addonHost,
   addonsNeedingManifestUrl,
+  effectiveDebridKey,
+  effectiveProfileKeys,
+  extractKeysFromInstalledAddons,
   extractProfileAddons,
   findInstalledAddonRow,
   findRetiredAddons,
@@ -316,5 +319,91 @@ describe("resolveBingecatUrlForUpdate", () => {
 
   it("renvoie vide quand Bingecat n'est ni installé ni saisi", () => {
     expect(resolveBingecatUrlForUpdate("", installedPack)).toBe("");
+  });
+});
+
+describe("extractKeysFromInstalledAddons / effectiveProfileKeys / effectiveDebridKey", () => {
+  const cometB64 = Buffer.from(
+    JSON.stringify({
+      debridServices: [
+        { service: "alldebrid", apiKey: "AD-FROM-COMET" },
+        { service: "torbox", apiKey: "TB-FROM-COMET" },
+      ],
+    }),
+  ).toString("base64");
+  const loostreamB64 = Buffer.from(
+    JSON.stringify({ tmdbKey: "tmdb-from-loostream", pseudo: "FOCALE" }),
+  ).toString("base64");
+  const uwuB64 = Buffer.from(
+    JSON.stringify({
+      alldebrid_key: "AD-FROM-UWU",
+      torbox_key: null,
+      tmdb_key: "tmdb-from-uwu",
+    }),
+  ).toString("base64");
+
+  it("retrouve les clés AllDebrid, TorBox, Real-Debrid, Premiumize et TMDB encodées dans les manifests installés", () => {
+    const extracted = extractKeysFromInstalledAddons([
+      {
+        name: "Torrentio",
+        url: "https://torrentio.strem.fun/sort=qualityfilter|language=french,english|alldebrid=AD-FROM-TORRENTIO|realdebrid=RD-1|premiumize=PM-1/manifest.json",
+      },
+      { name: "Comet", url: `https://comet.elfhosted.com/${cometB64}/manifest.json` },
+      { name: "Loostream", url: `https://loostream.nipva.com/${loostreamB64}/manifest.json` },
+    ]);
+
+    expect(extracted).toEqual({
+      torboxKey: "TB-FROM-COMET",
+      alldebridKey: "AD-FROM-TORRENTIO",
+      realdebridKey: "RD-1",
+      premiumizeKey: "PM-1",
+      tmdbKey: "tmdb-from-loostream",
+    });
+  });
+
+  it("sait aussi relire les clés depuis UwU-FR quand Loostream et Torrentio sont absents", () => {
+    const extracted = extractKeysFromInstalledAddons([
+      { name: "UwU-FR", url: `https://uwu.creepso.com/${uwuB64}/manifest.json` },
+    ]);
+
+    expect(extracted.alldebridKey).toBe("AD-FROM-UWU");
+    expect(extracted.tmdbKey).toBe("tmdb-from-uwu");
+  });
+
+  it("fusionne les clés stockées dans Nuvio (prioritaires) avec celles lues dans les manifests (dont AllDebrid)", () => {
+    const merged = effectiveProfileKeys(
+      { tmdb: "tmdb-stored", mdblist: "mdb-stored", "debrid:torbox": "tb-stored" },
+      [
+        {
+          name: "Torrentio",
+          url: "https://torrentio.strem.fun/sort=qualityfilter|alldebrid=AD-ONLY|torbox=tb-old/manifest.json",
+        },
+        { name: "Loostream", url: `https://loostream.nipva.com/${loostreamB64}/manifest.json` },
+      ],
+    );
+
+    expect(merged).toEqual({
+      tmdbKey: "tmdb-stored",
+      mdblistKey: "mdb-stored",
+      torboxKey: "tb-stored",
+      alldebridKey: "AD-ONLY",
+      realdebridKey: "",
+      premiumizeKey: "",
+    });
+  });
+
+  it("retrouve AllDebrid pour la fenêtre de mise à jour quand le profil n'a aucune clé stockée côté Nuvio", () => {
+    expect(
+      effectiveDebridKey({}, [
+        {
+          name: "Torrentio",
+          url: "https://torrentio.strem.fun/sort=qualityfilter|alldebrid=AD-LIVE/manifest.json",
+        },
+      ]),
+    ).toEqual({
+      provider: "alldebrid",
+      label: "AllDebrid",
+      key: "AD-LIVE",
+    });
   });
 });

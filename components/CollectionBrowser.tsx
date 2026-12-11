@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import collectionCounts from "@/lib/collection-counts.json";
 import { CollectionSummaryItem } from "@/lib/nuvio-data";
 import { NuvioConfiguratorModal } from "@/components/NuvioConfiguratorModal";
+import { CollectionsUpdateModal } from "@/components/CollectionsUpdateModal";
+import { useModalDialog } from "@/components/nuvio-modal-shared";
 import {
   Search,
   Folder,
@@ -18,14 +20,115 @@ interface CollectionBrowserProps {
   collections: CollectionSummaryItem[];
 }
 
+interface FolderDetailTarget {
+  collectionTitle: string;
+  folder: CollectionSummaryItem["folders"][0];
+}
+
+function FolderDetailModal({
+  detail,
+  onClose,
+  onConfigure,
+}: {
+  detail: FolderDetailTarget;
+  onClose: () => void;
+  onConfigure: () => void;
+}) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  useModalDialog({
+    dialogRef,
+    initialFocusRef: closeButtonRef,
+    onClose,
+  });
+
+  return (
+    <div
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-in fade-in"
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${detail.collectionTitle} : ${detail.folder.title}`}
+        className="glass-panel bg-surface max-w-lg w-full rounded-2xl border border-surface-border p-6 space-y-4"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <span className="text-xs text-gold-400 font-semibold uppercase tracking-wider">
+              {detail.collectionTitle}
+            </span>
+            <h3 className="text-xl font-bold text-mist-100 mt-1">{detail.folder.title}</h3>
+          </div>
+          <button
+            ref={closeButtonRef}
+            type="button"
+            onClick={onClose}
+            aria-label="Fermer le détail de la rubrique"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-mist-400 hover:text-mist-100 hover:bg-surface-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold-400/70"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="space-y-2">
+          <div className="text-xs font-semibold text-mist-400 uppercase tracking-wider">
+            {detail.folder.sourcesCount > detail.folder.sourcesPreview.length
+              ? `Aperçu des rangées (${detail.folder.sourcesPreview.length} sur ${detail.folder.sourcesCount})`
+              : `Rangées incluses (${detail.folder.sourcesCount})`}
+          </div>
+          <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
+            {detail.folder.sourcesPreview.map((src, i) => (
+              <div
+                key={i}
+                className="p-3 rounded-lg bg-surface-elevated text-sm text-mist-200 border border-surface-border/50 flex items-center gap-2"
+              >
+                <Sparkles className="w-4 h-4 text-gold-400 shrink-0" />
+                <span>{src}</span>
+              </div>
+            ))}
+            {detail.folder.sourcesCount > detail.folder.sourcesPreview.length && (
+              <p className="px-3 py-2 text-xs text-mist-400">
+                + {detail.folder.sourcesCount - detail.folder.sourcesPreview.length} autres rangées
+                incluses automatiquement dans cette rubrique.
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="pt-3 border-t border-surface-border flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <button
+            type="button"
+            onClick={onConfigure}
+            className="min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold text-ink bg-gold-400 hover:bg-gold-300 shadow-glow transition-colors"
+          >
+            Configurer mon Nuvio (inclut cette rubrique)
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-semibold text-mist-300 hover:text-mist-100"
+          >
+            Fermer
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function CollectionBrowser({ collections }: CollectionBrowserProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [configModalOpen, setConfigModalOpen] = useState(false);
-  const [activeFolderDetail, setActiveFolderDetail] = useState<{
-    collectionTitle: string;
-    folder: CollectionSummaryItem["folders"][0];
-  } | null>(null);
+  const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [activeFolderDetail, setActiveFolderDetail] = useState<FolderDetailTarget | null>(null);
 
   // Filter collections and folders based on category & search
   const filteredData = useMemo(() => {
@@ -54,22 +157,6 @@ export function CollectionBrowser({ collections }: CollectionBrowserProps) {
     return filteredData.reduce((acc, col) => acc + col.matchingFolders.length, 0);
   }, [filteredData]);
 
-  // Fermeture du détail dossier au clavier et blocage du défilement de la page,
-  // comme dans les autres boîtes de dialogue.
-  useEffect(() => {
-    if (!activeFolderDetail) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setActiveFolderDetail(null);
-    };
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [activeFolderDetail]);
-
   return (
     <div id="collections" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
       {/* Header Controls */}
@@ -96,15 +183,22 @@ export function CollectionBrowser({ collections }: CollectionBrowserProps) {
           <div className="relative w-full sm:w-80">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-mist-400" />
             <input
-              type="text"
+              type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Rechercher un dossier, une plateforme ou un genre…"
-              aria-label="Rechercher un dossier"
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && searchQuery) {
+                  e.preventDefault();
+                  setSearchQuery("");
+                }
+              }}
+              placeholder="Rechercher une rubrique, une plateforme ou un genre…"
+              aria-label="Rechercher une rubrique"
               className="w-full min-h-[44px] pl-10 pr-16 py-2.5 rounded-xl bg-surface/80 border border-surface-border text-mist-100 text-sm placeholder-mist-400 focus:outline-hidden focus:border-gold-500 focus:ring-1 focus:ring-gold-500 transition-all"
             />
             {searchQuery && (
               <button
+                type="button"
                 onClick={() => setSearchQuery("")}
                 aria-label="Effacer la recherche"
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-mist-400 hover:text-mist-100"
@@ -115,6 +209,7 @@ export function CollectionBrowser({ collections }: CollectionBrowserProps) {
           </div>
 
           <button
+            type="button"
             onClick={() => setConfigModalOpen(true)}
             className="inline-flex min-h-[44px] items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-ink bg-gold-400 hover:bg-gold-300 shadow-glow shrink-0 transition-all active:scale-95"
           >
@@ -181,7 +276,7 @@ export function CollectionBrowser({ collections }: CollectionBrowserProps) {
       {/* Collections & Folders Grid */}
       <div className="space-y-10">
         {filteredData.map((col) => (
-          <div key={col.id} className="space-y-4">
+          <div key={col.id} className="collection-section space-y-4">
             <div className="flex items-center justify-between border-b border-surface-border/50 pb-2">
               <div className="flex items-center gap-2.5">
                 <Folder className="w-5 h-5 text-gold-400" />
@@ -247,11 +342,12 @@ export function CollectionBrowser({ collections }: CollectionBrowserProps) {
               films et séries se cherchent directement dans l&apos;application Nuvio.
             </p>
             <button
+              type="button"
               onClick={() => {
                 setSearchQuery("");
                 setSelectedCategory("all");
               }}
-              className="mt-2 min-h-[44px] px-5 py-2.5 rounded-xl text-xs font-semibold bg-gold-600 text-mist-100 hover:bg-gold-500 transition-colors"
+              className="mt-2 min-h-[44px] px-5 py-2.5 rounded-xl text-xs font-semibold bg-gold-400 text-ink hover:bg-gold-300 transition-colors"
             >
               Réinitialiser les filtres
             </button>
@@ -261,92 +357,28 @@ export function CollectionBrowser({ collections }: CollectionBrowserProps) {
 
       {/* Folder Detail Modal */}
       {activeFolderDetail && (
-        <div
-          onClick={(event) => {
-            if (event.target === event.currentTarget) {
-              setActiveFolderDetail(null);
-            }
+        <FolderDetailModal
+          detail={activeFolderDetail}
+          onClose={() => setActiveFolderDetail(null)}
+          onConfigure={() => {
+            setActiveFolderDetail(null);
+            setConfigModalOpen(true);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-in fade-in"
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`${activeFolderDetail.collectionTitle} : ${activeFolderDetail.folder.title}`}
-            className="glass-panel bg-surface max-w-lg w-full rounded-2xl border border-surface-border p-6 space-y-4"
-          >
-            <div className="flex items-start justify-between">
-              <div>
-                <span className="text-xs text-gold-400 font-semibold uppercase tracking-wider">
-                  {activeFolderDetail.collectionTitle}
-                </span>
-                <h3 className="text-xl font-bold text-mist-100 mt-1">
-                  {activeFolderDetail.folder.title}
-                </h3>
-              </div>
-              <button
-                onClick={() => setActiveFolderDetail(null)}
-                aria-label="Fermer le détail du dossier"
-                className="p-1 rounded-lg text-mist-400 hover:text-mist-100 hover:bg-surface-hover"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-2">
-              <div className="text-xs font-semibold text-mist-400 uppercase tracking-wider">
-                {activeFolderDetail.folder.sourcesCount >
-                activeFolderDetail.folder.sourcesPreview.length
-                  ? `Aperçu des rangées (${activeFolderDetail.folder.sourcesPreview.length} sur ${activeFolderDetail.folder.sourcesCount})`
-                  : `Rangées incluses (${activeFolderDetail.folder.sourcesCount})`}
-              </div>
-              <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
-                {activeFolderDetail.folder.sourcesPreview.map((src, i) => (
-                  <div
-                    key={i}
-                    className="p-3 rounded-lg bg-surface-elevated text-sm text-mist-200 border border-surface-border/50 flex items-center gap-2"
-                  >
-                    <Sparkles className="w-4 h-4 text-gold-400 shrink-0" />
-                    <span>{src}</span>
-                  </div>
-                ))}
-                {activeFolderDetail.folder.sourcesCount >
-                  activeFolderDetail.folder.sourcesPreview.length && (
-                  <p className="px-3 py-2 text-xs text-mist-400">
-                    +{" "}
-                    {activeFolderDetail.folder.sourcesCount -
-                      activeFolderDetail.folder.sourcesPreview.length}{" "}
-                    autres rangées incluses automatiquement dans ce dossier.
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="pt-3 border-t border-surface-border flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <button
-                onClick={() => {
-                  setActiveFolderDetail(null);
-                  setConfigModalOpen(true);
-                }}
-                className="min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold text-ink bg-gold-400 hover:bg-gold-300 shadow-glow transition-colors"
-              >
-                Configurer mon Nuvio (inclut ce dossier)
-              </button>
-              <button
-                onClick={() => setActiveFolderDetail(null)}
-                className="min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-semibold text-mist-300 hover:text-mist-100"
-              >
-                Fermer
-              </button>
-            </div>
-          </div>
-        </div>
+        />
       )}
 
-      {/* Configurator Modal */}
+      {/* Configurator & Update Modals */}
       <NuvioConfiguratorModal
         isOpen={configModalOpen}
         onClose={() => setConfigModalOpen(false)}
+        onSwitchToUpdate={() => {
+          setConfigModalOpen(false);
+          setUpdateModalOpen(true);
+        }}
+      />
+      <CollectionsUpdateModal
+        isOpen={updateModalOpen}
+        onClose={() => setUpdateModalOpen(false)}
       />
     </div>
   );

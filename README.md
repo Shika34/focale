@@ -1,12 +1,10 @@
 # Focale
 
-Focale prépare un profil [Nuvio](https://nuvio.tv) entièrement en français. Le site tient deux rôles : un guide qui explique chaque étape, et un configurateur qui s'occupe du reste. À la sortie, le profil contient 18 collections francophones, 783 dossiers à parcourir, et les addons qui rendent la VF et la VOSTFR utilisables.
+Focale configure un profil [Nuvio](https://nuvio.tv) prêt à l'emploi en français (VF et VOSTFR). Le site réunit un guide pas à pas, un configurateur en 4 étapes et une fenêtre de mise à jour rapide pour les profils déjà configurés. À la sortie, votre accueil Nuvio dispose de 18 grandes catégories (783 rubriques, 3 595 rangées), de sous-titres et pistes audio réglés en français, et d'addons pré-vérifiés avant envoi.
 
-Tout se passe dans le navigateur, sans ligne de commande et sans compte à créer ailleurs que chez Nuvio.
+Tout se passe dans le navigateur, sans ligne de commande et sans compte Focale.
 
 Le site tourne sur [focale-nuvio.vercel.app](https://focale-nuvio.vercel.app).
-
-Une fois l'assistant passé, le profil ressemble à ceci.
 
 ![Accueil de Nuvio : barre latérale, rangées Services de streaming, En vedette, Découvrir et Genres.](public/images/Nuvio-capture1-800.webp)
 
@@ -14,52 +12,56 @@ Une fois l'assistant passé, le profil ressemble à ceci.
 
 ![Collections Nuvio : rangées Humeurs et ambiances, Basé sur et Collections de films.](public/images/Nuvio-capture2-800.webp)
 
-*Les collections, dossier par dossier : Humeurs et ambiances, Basé sur, Collections de films.*
+*Des rayons classés par envie : Humeurs et ambiances, Basé sur, Collections de films.*
 
 ## Ce que l'assistant met en place
 
-Il crée un profil Nuvio nommé « Focale », ou réutilise celui qui porte déjà ce nom, puis y dépose :
+Il crée un profil Nuvio (par défaut « FOCALE ») ou met à jour un profil existant de votre compte en reprenant automatiquement vos clés et liens déjà installés, puis y dépose :
 
-- les 18 collections et leurs dossiers, filtres réglés ;
-- une configuration AIO Metadata construite avec vos clés TMDB, TheTVDB et MDBList ;
-- un manifeste Lumio personnel, généré pour votre débrideur ;
-- Torrentio et Comet, avec vos débrideurs (TorBox, AllDebrid, Real-Debrid, Premiumize) selon les clés saisies ;
+- les 18 catégories et 783 rubriques francophones (avec Top 10 France des plateformes et versionnage automatique des visuels « En vedette ») ;
+- une configuration AIO Metadata créée automatiquement avec vos clés TMDB, TheTVDB et MDBList ;
+- Cinemeta, OpenSubtitles v3 et SubSense (sous-titres français prioritaires, liste courte) ;
+- Torrentio et Comet (flux en cache uniquement et accès aux torrents de votre débrideur), réglés avec TorBox, AllDebrid, Real-Debrid ou Premiumize ;
 - les addons francophones Loostream et UwU-FR ;
-- les réglages de lecture en français : sous-titres forcés et piste audio française.
+- vos liens personnels Lumio, StreamFusion et Bingecat (qui génère dynamiquement le dossier « Pour vous ») ;
+- les réglages français par défaut sur téléviseur, mobile et ordinateur : métadonnées TMDB FR, piste audio française prioritaire, sous-titres forcés et notes MDBList.
 
-Lumio et StreamFusion se configurent sur leur propre site. L'assistant vous demande alors un lien à coller, et les tutoriels expliquent où le trouver.
+Chaque manifest est vérifié côté serveur avant écriture afin de ne jamais installer un addon hors ligne, et une sauvegarde des anciens addons avec bouton d'annulation en un clic est proposée en fin d'envoi.
 
-## Les quatre étapes
+## Les quatre étapes du configurateur
 
-1. **Compte Nuvio.** Inscription ou connexion, puis recherche du profil à préparer.
-2. **Clés.** TMDB, TheTVDB, MDBList, et vos clés de débrideur (TorBox, AllDebrid, Real-Debrid, Premiumize). Chaque champ est précédé d'une question du type « avez-vous déjà un compte ? » : répondre non ouvre un guide pas à pas, et un lien direct mène à la page des clés du fournisseur. Les clés AllDebrid et Premiumize peuvent être testées sur place, depuis votre navigateur, avant l'envoi.
-3. **Addons.** Vous cochez ce que vous voulez en plus. Une case dont la prérequise manque se désactive et affiche la raison.
-4. **Envoi.** Un récapitulatif liste ce qui part réellement, puis l'assistant écrit dans votre profil Nuvio.
+1. **Compte Nuvio.** Connexion ou création du compte, puis sélection d'un profil existant (chargé automatiquement) ou création d'un nouveau profil.
+2. **Clés API.** Choix de votre débrideur (un seul suffit, avec test direct pour AllDebrid et Premiumize) et clés de métadonnées (TMDB v3 ou jeton v4 acceptés, TheTVDB et MDBList optionnels), avec tutoriel intégré à chaque champ.
+3. **Addons.** Création en un clic d'AIO Metadata, saisie vérifiée de vos liens Lumio, Bingecat ou StreamFusion, et cases Loostream / UwU-FR.
+4. **Envoi.** Récapitulatif exact de ce qui part vers `api.nuvio.tv`, puis écriture et vérification dans votre profil.
+
+## Mise à jour d'un profil déjà configuré
+
+Le bouton « Mettre à jour » (barre de navigation et accueil) actualise un profil existant sans tout refaire :
+
+- remplacement des 18 catégories et 783 rubriques par la dernière version (en conservant automatiquement votre dossier Bingecat « Pour vous ») ;
+- retrait automatique des anciens addons hors ligne et mise à jour sur place de Comet en conservant vos clés ;
+- remplacement en un clic d'un lien personnel Lumio, StreamFusion ou Bingecat ;
+- ajout d'addons manquants du pack en réutilisant les clés déjà présentes dans le profil (y compris AllDebrid).
 
 ## Les pages du site
 
-L'accueil présente l'assistant, ce qu'il installe, et ce que Nuvio comme Lumio changent au visionnage. La page collections parcourt les 18 collections dossier par dossier, avec le nombre de sources de chacune. La page tutoriel réunit treize guides : compte Nuvio, débrideurs TorBox, AllDebrid, Real-Debrid et Premiumize, clés TMDB, TheTVDB et MDBList, profil Lumio, VF et VOSTFR, StreamFusion, suivi Trakt et recommandations Bingecat.
+- **Accueil (`/`)** : présentation claire du rôle de Nuvio, du débrideur et de Focale, comparatif avant/après, sélecteur de débrideurs et FAQ.
+- **Collections (`/collections`)** : exploration et recherche parmi les 18 catégories et 783 rubriques incluses, plus export JSON brut.
+- **Tutoriels (`/tutoriel`)** : 13 guides classés par priorité (compte Nuvio, débrideurs TorBox / AllDebrid / Real-Debrid / Premiumize, clés TMDB / TheTVDB / MDBList, nouveau Lumio, VF + VOSTFR, StreamFusion, suivi Trakt et recommandations Bingecat).
 
-## Vos clés
+## Vos clés et votre vie privée
 
-Les clés saisies servent à construire des URL de manifestes et la configuration AIO Metadata. Elles ne sont écrites ni sur le disque du serveur ni dans une base de données : la route serveur qui parle à AIO Metadata ne fait que transmettre, et les tests de clés AllDebrid et Premiumize partent de votre navigateur. Le site ne dépose aucun cookie de suivi.
+Focale n'a ni compte utilisateur ni base de données. Vos identifiants Nuvio partent directement de votre navigateur vers `api.nuvio.tv`. Les routes serveur `/api/aiometadata` (création de la configuration AIO Metadata) et `/api/manifest-check` (pré-vol anti-SSRF des manifests) ne stockent et ne journalisent aucune clé, et leurs réponses ne sont jamais mises en cache.
 
-## Stack
+## Stack et développement local
 
-Next.js 16 avec l'App Router, TypeScript strict, Tailwind CSS 4 (les couleurs et les polices sont des variables déclarées dans un bloc de thème du CSS global), pnpm comme gestionnaire de paquets. Les tests tournent sous Vitest et couvrent la génération des URL de manifestes, la fusion des réglages Nuvio, le verdict des clés de débrideur et la collection « En vedette ».
+Next.js 16 (App Router), TypeScript strict, Tailwind CSS 4.3 (`@theme` dans `app/globals.css`), Vitest et pnpm, sous Node 24+.
 
-## En local
+Commandes utiles après `pnpm install` : `pnpm dev`, `pnpm test`, `pnpm lint`, `pnpm build` et `pnpm start`. Le déploiement Vercel ne demande aucune variable d'environnement (pas d'export statique, les routes `/api/aiometadata` et `/api/manifest-check` étant dynamiques).
 
-Il faut Node 24 ou plus récent et pnpm. Une fois le dépôt cloné, pnpm install installe les dépendances et pnpm dev lance le serveur de développement ; pnpm test, pnpm lint et pnpm build passent les contrôles avant un envoi, et pnpm start sert la version compilée. Le déploiement Vercel ne réclame aucune variable d'environnement. Le site ne doit pas être exporté en statique : la route AIO Metadata est dynamique.
+## Crédits et licence
 
-## Signaler un problème
+La disposition du catalogue s'inspire de Kaptain Collection. Les collections et les addons cités appartiennent à leurs auteurs respectifs (communauté StremioFR, ElfHosted, Torrentio, Comet, AIO Metadata, SubSense, Bingecat et Lumio).
 
-Les services tiers changent parfois le schéma de leur page de configuration. Si un manifeste ne répond plus, ou si une étape ne correspond plus à ce que vous voyez, ouvrez une issue en indiquant l'étape concernée et le message affiché. Une capture d'écran aide beaucoup.
-
-## Crédits
-
-La disposition du catalogue s'inspire de Kaptain Collection. Les collections francophones et les addons cités appartiennent à leurs auteurs : la communauté StremioFR, ElfHosted, et les projets Torrentio, Comet, AIO Metadata et Lumio.
-
-## Licence
-
-MIT, texte complet dans [LICENSE](LICENSE). Les collections francophones et les addons cités restent la propriété de leurs auteurs.
+Distribué sous licence MIT ([LICENSE](LICENSE)).

@@ -54,6 +54,8 @@ import {
   addonsNeedingManifestUrl,
   ASSISTANT_ONLY_ADDONS,
   type AddonUpgrade,
+  effectiveDebridKey as resolveStoredDebridKey,
+  effectiveTmdbKey as resolveStoredTmdbKey,
   findInstalledAddonRow,
   findRetiredAddons,
   findUpgradableAddons,
@@ -63,8 +65,6 @@ import {
   resolveBingecatUrlForUpdate,
   type RetiredAddon,
   splitFocaleAddons,
-  storedDebridKey,
-  storedTmdbKey,
 } from "@/lib/focale-addons";
 import type { AddonsSnapshot } from "@/lib/addons-backup";
 import { AddonsUndoPanel } from "@/components/AddonsUndoPanel";
@@ -73,6 +73,7 @@ import {
   formatFrenchList,
   ManifestVerifyControl,
   PasswordInput,
+  useModalDialog,
   useNuvioProfilesLoader,
 } from "@/components/nuvio-modal-shared";
 
@@ -191,6 +192,7 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     profileNameRef.current = profileName;
   }, [profileName]);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -202,17 +204,19 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
   const debridKeyId = useId();
   const tmdbKeyId = useId();
 
-  // Focus initial à l'ouverture, restauration du focus à la fermeture et nettoyage du timer.
-  useEffect(() => {
-    const previouslyFocused =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    (emailInputRef.current ?? closeButtonRef.current)?.focus();
+  useModalDialog({
+    dialogRef,
+    initialFocusRef: emailInputRef,
+    fallbackFocusRef: closeButtonRef,
+    onClose,
+    canClose: viewState !== "updating",
+  });
 
+  useEffect(() => {
     return () => {
       if (successTimeoutRef.current !== null) {
         clearTimeout(successTimeoutRef.current);
       }
-      previouslyFocused?.focus();
     };
   }, []);
 
@@ -220,21 +224,6 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     scrollContainerRef.current?.scrollTo({ top: 0 });
   }, [viewState]);
-
-  // Fermeture au clavier (Échap, bloquée pendant l'envoi) et blocage du scroll arrière-plan.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && viewState !== "updating") onClose();
-    };
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    document.addEventListener("keydown", onKeyDown);
-
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [onClose, viewState]);
 
   const { currentSession, loadingProfiles, setLoadedSession } = useNuvioProfilesLoader({
     active: viewState === "form",
@@ -361,8 +350,8 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
       setReplacingAddon({});
       setReplaceUrls({});
       setReapplyFrenchDefaults(false);
-      setStoredTmdb(storedTmdbKey(credentials));
-      const debridFromProfile = storedDebridKey(credentials);
+      setStoredTmdb(resolveStoredTmdbKey(credentials, addons));
+      const debridFromProfile = resolveStoredDebridKey(credentials, addons);
       setStoredDebrid(debridFromProfile);
       if (
         debridFromProfile &&
@@ -411,6 +400,7 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password: secret }),
+        signal: AbortSignal.timeout(12_000),
       });
       if (!loadRes.ok) {
         setAioNotice({ ok: false, text: aioLoadErrorMessage(loadRes.status) });
@@ -443,6 +433,7 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ config: merged, password: secret }),
+        signal: AbortSignal.timeout(12_000),
       });
       if (!saveRes.ok) {
         setAioNotice({ ok: false, text: aioLoadErrorMessage(saveRes.status) });
@@ -549,7 +540,9 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
       );
       if (bingecatUrl) {
         try {
-          const manifestRes = await fetch(bingecatUrl);
+          const manifestRes = await fetch(bingecatUrl, {
+            signal: AbortSignal.timeout(6_000),
+          });
           if (manifestRes.ok) {
             const manifest = (await manifestRes.json()) as BingecatManifest;
             collectionsToPush = attachBingecatRows(collectionsToPush, bingecatRows(manifest));
@@ -746,6 +739,7 @@ function CollectionsUpdateDialog({ onClose }: { onClose: () => void }) {
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in"
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="mise-a-jour-collections-titre"

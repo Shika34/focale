@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Copy, Check, ExternalLink, Gift, Info } from "lucide-react";
 import { TORBOX_REFERRAL_LINK } from "@/lib/site";
 
@@ -16,11 +16,23 @@ const BONUS = [
 
 export function TorboxPromoBanner() {
   const [copied, setCopied] = useState<string | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) clearTimeout(timerRef.current);
+    };
+  }, []);
 
   const copy = (text: string, label: string) => {
-    navigator.clipboard.writeText(text);
-    setCopied(label);
-    setTimeout(() => setCopied(null), 2500);
+    navigator.clipboard
+      .writeText(text)
+      .then(() => {
+        setCopied(label);
+        if (timerRef.current !== null) clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(() => setCopied(null), 2500);
+      })
+      .catch(() => undefined);
   };
 
   return (
@@ -61,6 +73,7 @@ export function TorboxPromoBanner() {
             </code>
           </div>
           <button
+            type="button"
             onClick={() => copy(REFERRAL_CODE, "referral")}
             className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-line bg-ink-600 px-4 py-2.5 text-xs font-medium text-mist-200 transition-colors hover:bg-ink-500"
           >
@@ -146,6 +159,7 @@ export function TorboxPromoBanner() {
           </div>
         </div>
         <button
+          type="button"
           onClick={() => copy(COUPON_CODE, "coupon")}
           className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-line bg-ink-600 px-4 py-2.5 text-xs font-medium text-mist-200 transition-colors hover:bg-ink-500"
         >

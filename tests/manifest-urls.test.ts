@@ -145,6 +145,13 @@ describe("buildCometUrl", () => {
     // Les fichiers ajoutés par l'utilisateur sur TorBox remontent aussi.
     expect(config.scrapeDebridAccountTorrents).toBe(true);
   });
+
+  it("encode sans lever d'erreur si une clé contient un caractère UTF-8 hors Latin-1", () => {
+    const url = buildCometUrl({ torboxApiKey: "TB-KEY-🎬" });
+    expect(decodePathConfig(url).debridServices).toEqual([
+      { service: "torbox", apiKey: "TB-KEY-🎬" },
+    ]);
+  });
 });
 
 describe("buildProvidedManifestUrl", () => {
